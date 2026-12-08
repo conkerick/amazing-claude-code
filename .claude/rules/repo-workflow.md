@@ -1,0 +1,138 @@
+# Flujo de trabajo de este fork: contribuir, sincronizar y compilar
+
+Este archivo existe solo en el fork (`conkerick/amazing-claude-code`), no en el repositorio original
+(`crmapache/amazing-claude-code`). Sin `paths`: se carga en todas las sesiones **de las ramas que lo tienen**.
+Sirve para dos escenarios que pueden alternarse: seguir contribuyendo al original con PR, o mantener el fork
+por cuenta propia.
+
+## Preparación de un clon nuevo
+
+```
+git remote add upstream https://github.com/crmapache/amazing-claude-code.git
+git config rerere.enabled true
+git config rerere.autoupdate true
+```
+
+- `origin` = el fork (aquí se sube todo). `upstream` = el original (solo se lee). Comprobar con `git remote -v`.
+- `rerere` recuerda cómo se resolvió un conflicto y puede reaplicarlo si vuelve a aparecer.
+- **`CLAUDE.local.md` en la raíz, no versionado** (añadirlo a `.git/info/exclude`). Las ramas de PR nacen de
+  `upstream/main` y no tienen este archivo, así que una sesión abierta en ellas no lo cargaría. Un archivo sin
+  versionar sobrevive al cambio de rama, pero no se copia a un *worktree* nuevo: cada uno necesita el suyo.
+  Contenido mínimo:
+  > Este checkout es un fork. Las directrices viven en la rama `main`, en `.claude/rules/repo-workflow.md`; si
+  > no está en el árbol actual, leerlas con `git show main:.claude/rules/repo-workflow.md` antes de cualquier
+  > operación de git o PR. Nunca publicar un PR en `crmapache/amazing-claude-code` sin aprobación explícita del
+  > usuario en esa conversación.
+
+## Ramas
+
+| Rama | Qué es | Regla |
+|---|---|---|
+| `upstream/main` | Lo que publica el mantenedor | Nunca se sube nada ahí |
+| `main` | La línea propia: el original + lo del fork | Recibe al original por **merge**; nunca rebase ni `force-push` |
+| `fix/...`, `feat/...` | Una contribución por rama | Nace **siempre** de `upstream/main` y lleva solo ese cambio |
+
+Si un día se deja de contribuir, no hay nada que migrar: `main` sigue siendo la línea propia.
+
+## Contribuir con un PR
+
+1. Crear la rama desde el original, nunca desde `main` (arrastraría los archivos propios del fork), y sin que
+   siga a `upstream/main` (si no, `git pull` traería el original en vez de la rama del PR):
+   ```
+   git fetch upstream
+   git switch --no-track -c fix/algo upstream/main
+   ```
+2. Commit y primer push con el permiso habitual: `git push -u origin fix/algo`.
+3. Antes de abrir el PR, con el árbol limpio y tras `git fetch upstream`, `git diff --stat upstream/main...HEAD`
+   debe listar solo el cambio, y ningún archivo de «Divergencias» (abajo).
+4. **El PR en el original no se publica sin aprobación explícita del usuario en esa conversación**: preparar
+   título y descripción, mostrarlos y esperar el «sí». Un «procede» anterior o genérico no cuenta.
+5. Formato: el de los PR de terceros que el mantenedor integró hechos con Claude (#23, #24, #22):
+   - título `fix(área): ...` / `feat(área): ...` en inglés, que describa el comportamiento;
+   - descripción corta: problema con un ejemplo concreto, qué se cambió y dónde, una línea `Tested:` con los
+     números reales (tsc, vitest, tests de Kotlin) y lo que **no** se probó (p. ej. «not clicked through in a
+     running IDE»); si es independiente de otro PR abierto, decirlo;
+   - commits con `Co-Authored-By: Claude ...` y la descripción terminada en
+     `🤖 Generated with [Claude Code](https://claude.com/claude-code)`;
+   - las notas de `.claude/rules/` de la función tocada se actualizan en el mismo PR (regla del proyecto).
+6. Abrirlo contra el original:
+   ```
+   gh pr create --repo crmapache/amazing-claude-code --base main --head conkerick:fix/algo
+   ```
+7. Con el PR abierto:
+   - cada push a la rama **actualiza el PR al instante**: no es un borrador local;
+   - el mantenedor suele subir commits propios a la rama antes de integrarla (#22, #24–#27): antes de añadir
+     nada, `git pull --ff-only`; si las historias divergen, revisar ambos lados antes de fusionar;
+   - **nunca `force-push`** sobre ella.
+8. Un PR pendiente **no se mezcla en `main`**: el mantenedor lo modifica al integrarlo y las dos versiones
+   chocarían. Se espera a que lo integre y llega con la sincronización normal. Si se necesita antes, se compila
+   el release desde la rama del PR (ver «Compilar»). Si lo rechaza y aun así se quiere, entonces sí va a `main`
+   y se anota en «Divergencias».
+
+## Traer los cambios del mantenedor sin perder los propios
+
+```
+git switch main
+git status                      # debe estar limpio
+git pull --ff-only origin main  # si falla, las historias divergieron: revisar antes de seguir
+git fetch upstream
+git merge upstream/main
+# resolver conflictos si los hay (reglas abajo), pasar pruebas
+git push origin main
+```
+
+- **Merge, no rebase:** la historia de ambos lados queda intacta y Git puede reutilizar resoluciones anteriores;
+  un rebase reescribiría commits ya publicados en cada sincronización.
+- **Para que haya pocos conflictos:** lo propio va en archivos nuevos siempre que se pueda. Si hay que tocar un
+  archivo del mantenedor, cambio pequeño y en un commit aislado.
+- **Al resolver un conflicto, por cambio y no por archivo entero:**
+  - parte del mantenedor sin divergencia deliberada → gana su versión;
+  - divergencia deliberada (listada abajo) → se conserva la propia, sin descartar las mejoras compatibles que el
+    mantenedor hizo en el mismo archivo;
+  - lo que no encaje en ninguno de los dos casos → preguntar al usuario, no decidir solo.
+- Con `rerere.autoupdate` una resolución reutilizada puede quedar ya preparada: revisar también
+  `git diff --cached` antes de cerrar el merge.
+- **Después del merge**, antes de subir: en `webview/`, `pnpm tsc --noEmit` y `pnpm vitest run`; y los tests de
+  Kotlin de lo que haya cambiado (ver «Compilar» para Java en Windows).
+- La versión (`gradle.properties`) y el `CHANGELOG.md` son del mantenedor: no se tocan en `main`.
+
+## Divergencias deliberadas respecto al original
+
+Todo lo que `main` tiene distinto del original y debe sobrevivir a las sincronizaciones. Cada divergencia
+nueva se anota aquí en el mismo commit que la introduce.
+
+| Archivo | Por qué |
+|---|---|
+| `.claude/rules/repo-workflow.md` | Este archivo |
+| `scripts/fork-release.sh` | Compilación local del plugin (abajo) |
+
+## Compilar un release local para probarlo
+
+```
+./scripts/fork-release.sh                       # versión <versión>-fork.<commit>
+./scripts/fork-release.sh 0.13.68-x             # versión exacta
+# en una rama que no tiene el script (rama de PR); si git show falla, no se ejecuta nada:
+release=$(git show main:scripts/fork-release.sh) && bash -c "$release" fork-release
+```
+
+Compila el checkout del directorio actual y deja el zip en `build/distributions/`. Instalar: Settings → Plugins
+→ ⚙ → Install Plugin from Disk. El sufijo distingue la versión de la del Marketplace; una versión nueva del
+Marketplace la reemplazará si se acepta la actualización.
+
+- **Windows (Git Bash):** Gradle no puede lanzar `pnpm` (es un `.cmd`) y el script `build` de `webview/`
+  termina en `! grep ...`, que `cmd` no entiende. El script compila la interfaz por su cuenta (lee el comando
+  `build` de `webview/package.json` y lo ejecuta en bash) y salta `installWebview`/`buildWebview` en Gradle.
+  Sin `JAVA_HOME` ni `java` en el `PATH`, usa el JBR de un IDE de JetBrains en `C:\Program Files\JetBrains`.
+  Para tests de Kotlin a mano:
+  `JAVA_HOME="/c/Program Files/JetBrains/<IDE>/jbr" ./gradlew test --tests '...' -x installWebview -x buildWebview`.
+- **Linux / WSL:** necesita JDK 21+, Node y pnpm instalados; ahí el script ejecuta `gradlew buildPlugin` sin
+  rodeos. En WSL conviene clonar dentro del sistema de archivos de Linux, no en `/mnt/...` (mucho más lento).
+
+## Si el fork pasa a ser independiente
+
+- **Técnico:** con un ID de plugin propio, el fork y el plugin del Marketplace pueden instalarse a la vez; con el
+  mismo ID se reemplazan entre sí.
+- **Licencia:** `LICENSE` (Elastic 2.0) dice que el nombre «Amazing Claude Code», el logo y el ID del plugin no
+  están cubiertos por la licencia, y entre sus limitaciones están no ofrecerlo a terceros como servicio alojado
+  y no quitar avisos de licencia. Antes de distribuir el fork, releer `LICENSE` completo. El relay (`relay/`)
+  es Apache-2.0.
