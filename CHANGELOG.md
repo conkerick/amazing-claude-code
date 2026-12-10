@@ -9,6 +9,23 @@ commits.
 
 ## [Unreleased]
 
+## [0.13.72] - 2026-12-09
+
+- Changed: a small internal cleanup with no visible effect. Nine places in the plugin read a text field out of Claude Code's output or the panel's messages: the statistics, the list of files a turn changed and the undoing of those changes, the scenario runs and the debug report. Each did it with its own copy of the same code, under three different names; they now share one, which reads a missing or unexpected field as empty, just as every copy did. New tests check that reading on its own. The plugin works exactly as before.
+
+## [0.13.71] - 2026-12-08
+
+- Fixed: updating the IDE emptied the tab strip of every project. The plugin kept each project's open tabs, drafts, pins and recently closed tabs in a folder that carries the IDE's version in its name, such as AndroidStudio2026.2.2, and an update starts with a new, empty folder of its own, so the tabs stayed behind in the old one and nothing moved them. The files now live in the plugin's folder in your home directory, named after the IDE and not its version, so an update finds them where they were. The first start after this update brings back the tabs the previous version of your IDE kept (the most recent ones, if there are several), and the old files are left where they are. Different IDEs, for example Android Studio and Rider, still keep their own tabs for the same project. Turning off Tabs on start also deletes the copy in the old place.
+
+## [0.13.70] - 2026-12-08
+
+- Added: code in answers is colored by its language. A block whose fence names a language, such as dart, ts, bash or json, is drawn in the colors of that language, in the dark and the light theme alike; a block that names no language stays plain, as before. Paths inside a colored block still open the file, and copying a block copies exactly the text it had. Each language is fetched the first time a block in it appears, so a conversation only loads the languages it uses.
+- Added: pinned messages survive a restart. Until now a tab came back after a restart of the IDE with its conversation and its draft but with no pins. Now the pins come back too, also after a reload of the panel and when a closed tab is opened again. A tab opens on the end of a long conversation, so a pin on something said much earlier stands on its line at the top of the strip; click it, and the conversation loads up to that message and goes to it.
+- Fixed: dictating from a paired phone failed on the first press with "Deepgram refused the key", while dictation at the desk worked with the same key. The phone asks the IDE for a short-lived token, and Deepgram issues one only to a key with the Member role or higher; a key without a role still transcribes at the desk, which never asks for a token. The phone now says that a key with the Member role is needed, instead of sending you to replace a key that works.
+- Fixed: on the phone, a dictation that Deepgram stopped in the middle, for example over audio it could not read, was reported as a refused key. It now says that Deepgram stopped the dictation, as the desk does.
+- Fixed: in French, the messages about voice input and about usage statistics sent you to "Paramètres", while the menu calls that screen "Réglages". They now use the menu's name.
+- Note for phones: reload the page in your browser after this one - the phone keeps the previous client until you do.
+
 ## [0.13.69] - 2026-12-07
 
 - Changed: a small internal update with no visible effect. To list the files a turn changed under its answer, the plugin keeps git snapshots of the project in a folder of its own, apart from your repository. New tests now check that keeping directly: a lock left behind by an interrupted git does not block the next snapshot, snapshots of projects not opened for two weeks are cleared away, a file over 8 MB is skipped without upsetting the files read after it, and a git that is missing or never answers is given up on after its time limit. The plugin's own code is unchanged. The plugin works exactly as before.
@@ -1195,7 +1212,10 @@ commits.
 
 - First public release.
 
-[Unreleased]: https://github.com/crmapache/amazing-claude-code/compare/0.13.69...HEAD
+[Unreleased]: https://github.com/crmapache/amazing-claude-code/compare/0.13.72...HEAD
+[0.13.72]: https://github.com/crmapache/amazing-claude-code/compare/0.13.71...0.13.72
+[0.13.71]: https://github.com/crmapache/amazing-claude-code/compare/0.13.70...0.13.71
+[0.13.70]: https://github.com/crmapache/amazing-claude-code/compare/0.13.69...0.13.70
 [0.13.69]: https://github.com/crmapache/amazing-claude-code/compare/0.13.68...0.13.69
 [0.13.68]: https://github.com/crmapache/amazing-claude-code/compare/0.13.67...0.13.68
 [0.13.67]: https://github.com/crmapache/amazing-claude-code/compare/0.13.66...0.13.67

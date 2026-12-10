@@ -1,6 +1,7 @@
 package io.github.crmapache.amazingclaudecode.claude
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.util.Disposer
@@ -43,13 +44,26 @@ import kotlinx.serialization.json.putJsonArray
  * The file is replaced whole through a sibling and a move, never written over in place: a process killed
  * halfway through a write in place leaves half a file, and half a file restores nothing.
  *
- * It lives in the IDE's system folder rather than in the project: a list of one's open conversations and
- * a draft of what one was about to ask are nobody else's business, and a plugin writing into a working
- * copy is a plugin one notices in `git status`.
+ * It lives in the plugin's folder in the home directory rather than in the project: a list of one's open
+ * conversations and a draft of what one was about to ask are nobody else's business, and a plugin writing
+ * into a working copy is a plugin one notices in `git status`. Not in the IDE's system folder either, which
+ * is named after the IDE's version and so is a new, empty one after every update: the tabs of every project
+ * were left behind with it. The folder here is named after the product alone (see [productOf]), so an update
+ * finds what the version before it kept - and two different IDEs open on one project still keep their own.
  */
 internal class TabMemory(
     private val file: File,
     parentDisposable: Disposable,
+    /**
+     * Where this IDE version's system folder kept the same list, which is where every plugin version before this
+     * one put it (see [legacyFileFor]). Read when [file] is not there yet, and deleted with it by [forget].
+     */
+    private val legacy: File? = null,
+    /**
+     * The same list as an earlier version of this IDE left it, newest first (see [earlierFilesFor]) - asked for
+     * only when neither [file] nor [legacy] exists, so that an ordinary start does not look through folders.
+     */
+    private val earlier: () -> List<File> = { emptyList() },
 ) : Disposable {
 
     /** One tab as it is kept - enough to put it back where it stood, holding what it held. */
@@ -82,6 +96,20 @@ internal class TabMemory(
         val fast: Boolean = false,
         /** What was being written in its input field, as the panel sent it (see draftMemory.ts). */
         val draft: JsonObject?,
+        /** The messages pinned over its conversation (see [Pin]). */
+        val pins: List<Pin> = emptyList(),
+    )
+
+    /**
+     * A message pinned over a tab's conversation, as the panel sent it (see SavedPin in feed/pins.ts): the
+     * transcript's name for the message, which a restart does not change, and what the strip shows of it while
+     * the message is above what the tab has loaded - a tab comes back holding only the end of its conversation.
+     */
+    data class Pin(
+        val uuid: String,
+        /** Who said it - "you", "auto" (the panel, on the person's behalf) or "claude". */
+        val who: String,
+        val line: String,
     )
 
     /**
@@ -149,16 +177,44 @@ internal class TabMemory(
         alarm.addRequest(::flush, WRITE_DELAY_MS)
     }
 
-    /** What the file holds - nothing when there is no file, or none this version can read. */
-    fun load(): State? = runCatching { if (file.isFile) decode(file.readText()) else null }
-        .onFailure { thisLogger().warn("The remembered tabs could not be read", it) }
-        .getOrNull()
-        ?.also { synchronized(this) { written = encode(it) } }
+    /**
+     * What the file holds - nothing when there is no file, or none this version can read.
+     *
+     * No file yet is the first start after the plugin began keeping it here, or after an IDE update that
+     * the old place did not survive: then the list the IDE's own system folder holds comes instead, this
+     * version's and failing that the newest earlier one's, and goes to disk at its new place at once. The old
+     * files are left where they are, so that going back to an older plugin finds what it knew. A file that
+     * is there but cannot be read is not a reason to look further: it is the current one.
+     */
+    fun load(): State? {
+        if (file.isFile) {
+            val state = runCatching { decode(file.readText()) }
+                .onFailure { thisLogger().warn("The remembered tabs could not be read", it) }
+                .getOrNull()
+            return state?.also { synchronized(this) { written = encode(it) } }
+        }
+
+        val state = (listOfNotNull(legacy) + runCatching(earlier).getOrDefault(emptyList()))
+            .firstNotNullOfOrNull { old ->
+                runCatching { if (old.isFile) decode(old.readText()) else null }
+                    .onFailure { thisLogger().warn("The tabs an earlier version remembered could not be read", it) }
+                    .getOrNull()
+            } ?: return null
+
+        // Not marked as written: nothing is at the new place yet, and an unchanged list would otherwise cost no write.
+        synchronized(this) { pending = encode(state) }
+        alarm.addRequest(::flush, WRITE_DELAY_MS)
+        return state
+    }
 
     /**
      * Forget the tabs altogether - the setting has just been switched off. Deleted rather than left
      * standing: "don't bring my tabs back" is also "don't keep what I was typing", and a file of drafts
      * nobody will ever be shown is exactly what should not be lying about.
+     *
+     * The copy in this IDE version's system folder goes too, or the next start would find it and bring the
+     * tabs back (see [load]). Earlier versions' copies are not looked for: they are other installations'
+     * files, and a list there is no longer read as long as this one has been written.
      */
     fun forget() {
         alarm.cancelAllRequests()
@@ -166,6 +222,7 @@ internal class TabMemory(
             pending = null
             written = null
             runCatching { file.delete() }
+            runCatching { legacy?.delete() }
         }
     }
 
@@ -212,16 +269,78 @@ internal class TabMemory(
 
         private const val VERSION = 1
 
+        /** As many pins as the strip holds (PIN_LIMIT in feed/pins.ts). */
+        private const val MAX_PINS = 3
+
+        /** The longest line the panel makes of a pin (PIN_LINE_CHARS in feed/pins.ts), and its ellipsis. */
+        private const val MAX_PIN_LINE_CHARS = 201
+
         /**
          * The file for a project: its name, readable in a listing, and a hash of its path, which is what
          * tells two checkouts of one repository apart.
          */
-        fun fileFor(basePath: String?, root: File = File(PathManager.getSystemPath(), "amazing-claude-code/tabs")): File {
+        fun fileFor(basePath: String?, root: File = liveRoot()): File {
             val path = basePath.orEmpty()
             val name = File(path).name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(40).ifEmpty { "project" }
             val hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(path.toByteArray()), 0, 8)
             return File(root, "$name-$hash.json")
         }
+
+        /**
+         * Where the files are: the plugin's folder in the home directory, one folder per product. Not per version of
+         * it - that is the point (see [TabMemory]) - and not shared between products either: two IDEs open on one
+         * project would write one file over each other, and a draft typed in one would turn up in the other.
+         */
+        fun defaultRoot(system: File = File(PathManager.getSystemPath()), home: File = File(System.getProperty("user.home"))): File =
+            File(home, ".amazing-claude-code/tabs/${productOf(system.name)}")
+
+        /**
+         * Where the hub's memory goes: [defaultRoot], except in an IDE raised by the platform's tests, which keeps the
+         * files in its own system folder, where they lived before the move. A test that opens a project raises the
+         * session hub and this memory with it, and each test project has a random name: written into the home
+         * directory, every run of the tests would leave one more file of a make-believe project next to the person's
+         * own tabs. The statistics and the account registry stay out of the home directory under tests for the same
+         * reason (see StatsLedger.directory and AccountsState).
+         */
+        internal fun liveRoot(): File =
+            if (ApplicationManager.getApplication()?.isUnitTestMode == true) {
+                File(PathManager.getSystemPath(), "amazing-claude-code/tabs")
+            } else {
+                defaultRoot()
+            }
+
+        /**
+         * The file this IDE version's system folder holds for a project - where the plugin kept it until it moved
+         * to [defaultRoot], and so where an existing installation's tabs are on the first start after the move.
+         */
+        fun legacyFileFor(basePath: String?, system: File = File(PathManager.getSystemPath())): File =
+            fileFor(basePath, File(system, "amazing-claude-code/tabs"))
+
+        /**
+         * The files the IDE's earlier versions hold for a project, the most recently written first. The system
+         * folders of all versions of an IDE stand side by side (`AndroidStudio2026.2.2`, `AndroidStudio2026.2.3`),
+         * and the plugin's own folder is in each. Only the same product is looked at: the tabs of a WebStorm are
+         * not those of a Rider, whatever year they are.
+         */
+        fun earlierFilesFor(basePath: String?, system: File = File(PathManager.getSystemPath())): List<File> {
+            val product = productOf(system.name)
+            val folders = system.absoluteFile.parentFile?.listFiles { folder -> folder.isDirectory && folder.name != system.name }.orEmpty()
+
+            return folders
+                .filter { productOf(it.name) == product }
+                .map { legacyFileFor(basePath, it) }
+                .filter { it.isFile }
+                .sortedByDescending { it.lastModified() }
+        }
+
+        /**
+         * The product a system folder belongs to: its name without the version the IDE puts at the end of it
+         * (`AndroidStudio2026.2.3` is `AndroidStudio`, `Rider2026.3` is `Rider`). Worked out from the folder, which is
+         * also what [earlierFilesFor] compares, so that where the tabs go and which folders they are fetched from
+         * can not come apart. A folder without a version in its name - a sandbox's is just `system` - is its own product.
+         */
+        fun productOf(systemFolder: String): String =
+            systemFolder.replace(Regex("\\d{4}\\.\\d+(\\.\\d+)*$"), "").replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "ide" }
 
         @OptIn(ExperimentalSerializationApi::class)
         fun encode(state: State): String = buildJsonObject {
@@ -255,6 +374,19 @@ internal class TabMemory(
             if (tab.mode.isNotEmpty()) put("mode", tab.mode)
             if (tab.fast) put("fast", true)
             tab.draft?.takeIf { it.toString().length <= MAX_DRAFT_CHARS }?.let { put("draft", it) }
+            if (tab.pins.isNotEmpty()) {
+                putJsonArray("pins") {
+                    for (pin in tab.pins) {
+                        add(
+                            buildJsonObject {
+                                put("uuid", pin.uuid)
+                                put("who", pin.who)
+                                put("line", pin.line)
+                            },
+                        )
+                    }
+                }
+            }
         }
 
         /**
@@ -299,8 +431,22 @@ internal class TabMemory(
                 mode = tab.string("mode"),
                 fast = (tab["fast"] as? JsonPrimitive)?.booleanOrNull == true,
                 draft = tab["draft"] as? JsonObject,
+                pins = pinsOf(tab["pins"] as? JsonArray),
             )
         }
+
+        /**
+         * Pins read back - from the file, or from the panel (see ClaudeSessionHub.savePins) - leniently: one that
+         * does not read is dropped rather than taking the others with it, and no more are kept than the strip holds.
+         * The line is cut where the panel cuts it: it is a line of a strip, and the file is rewritten on every change.
+         */
+        fun pinsOf(array: JsonArray?): List<Pin> = array.orEmpty()
+            .mapNotNull { element ->
+                val pin = element as? JsonObject ?: return@mapNotNull null
+                val uuid = pin.string("uuid").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                Pin(uuid = uuid, who = pin.string("who"), line = pin.string("line").take(MAX_PIN_LINE_CHARS))
+            }
+            .take(MAX_PINS)
 
         /**
          * The tabs worth bringing back, in their order, and the one to show.
