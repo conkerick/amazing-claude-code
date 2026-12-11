@@ -66,8 +66,55 @@ Si un día se deja de contribuir, no hay nada que migrar: `main` sigue siendo la
    - **nunca `force-push`** sobre ella.
 8. Un PR pendiente **no se mezcla en `main`**: el mantenedor lo modifica al integrarlo y las dos versiones
    chocarían. Se espera a que lo integre y llega con la sincronización normal. Si se necesita antes, se compila
-   el release desde la rama del PR (ver «Compilar»). Si lo rechaza y aun así se quiere, entonces sí va a `main`
-   y se anota en «Divergencias».
+   el release desde la rama del PR o desde `fork/test` (ver «Probar juntas las ramas pendientes»). Si lo rechaza
+   y aun así se quiere, entonces sí va a `main` y se anota en «Divergencias».
+
+## Un PR abierto a la vez
+
+Para no saturar al mantenedor, **en el original hay como máximo un PR nuestro abierto**. El siguiente se
+publica solo cuando el anterior se integró o se rechazó, y siempre con la aprobación del paso 4.
+
+- Las correcciones siguen haciéndose en su propia rama `fix/...` desde `upstream/main`, y se suben al fork
+  (`git push -u origin fix/...`, con el permiso habitual): subir una rama al fork no abre nada en el original.
+- Mientras esperan, se anotan en la cola de abajo, en el orden en que se publicarían.
+- Antes de publicar una rama de la cola: `git fetch upstream` y `git rebase upstream/main` **solo si la rama
+  nunca se subió**; si ya está en el fork, `git merge upstream/main` (nunca `force-push`). Después, el paso 3.
+- Dos correcciones del mismo tema van en la misma rama y el mismo PR, no en dos.
+- Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
+  haya integrado (gana su versión, como en «Traer los cambios»).
+
+Cola (actualizar en el mismo commit en que cambia):
+
+| Orden | Rama | Estado |
+|---|---|---|
+| — | `fix/phone-answer-closed-tab` | PR #32 abierto |
+| 1 | `fix/relay-rate-limit` | Esperando: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
+| 2 | `fix/remote-turn-state` | Esperando: «En marcha» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+
+## Probar juntas las ramas pendientes
+
+`fork/test` es la rama para probar el plugin y el relay propio con todo lo pendiente a la vez: `main` más cada
+rama `fix/...` de la cola y del PR abierto. Es desechable: no se hace PR desde ella y no se mezcla en nada.
+
+```
+git switch -C fork/test main        # la rehace desde cero cada vez
+git merge --no-edit fix/phone-answer-closed-tab   # una rama por merge: un octopus no admite conflictos
+git merge --no-edit fix/relay-rate-limit
+git merge --no-edit fix/remote-turn-state
+./scripts/fork-release.sh           # versión <versión>-fork.<commit>
+git push --force-with-lease origin fork/test   # con el permiso habitual
+```
+
+- **Única excepción a «nunca `force-push`»**: el relay propio la descarga de GitHub, así que se sube, y como se
+  rehace desde cero cada vez, se sobrescribe. Ninguna otra rama se sube así.
+- Rehacerla desde `main` en cada prueba evita arrastrar resoluciones viejas; `rerere` recuerda los conflictos ya
+  resueltos entre ramas.
+- Si una mezcla choca, el conflicto se resuelve aquí para probar, y otra vez en la rama cuando le toque
+  publicarse sobre lo que haya integrado el mantenedor.
+- El relay propio (Raspberry Pi, `D:\Vault\projects\bash\developer\accrelay.sh`) se despliega desde esta rama,
+  que trae `relay/` y el cliente del teléfono que sirve (`webview/`): en la Pi,
+  `./accrelay.sh update --source fork --branch fork/test`; para volver al mantenedor,
+  `./accrelay.sh update --source upstream`. La elección se guarda y el cron la respeta.
 
 ## Traer los cambios del mantenedor sin perder los propios
 
