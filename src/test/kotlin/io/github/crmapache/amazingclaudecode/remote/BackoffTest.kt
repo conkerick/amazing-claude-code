@@ -154,6 +154,20 @@ class BackoffTest {
         assertNotNull(backoff.next(failure))
     }
 
+    /**
+     * A newer relay says the same with the standard "try again later": still the rate limit, and still a
+     * minute's pause rather than the backoff of a relay that is down.
+     */
+    @Test
+    fun `a newer relay's try-again-later over its rate is the same limit`() {
+        val backoff = backoff()
+
+        assertEquals(Backoff.Failure.RATE_LIMITED, backoff.classify(1013, hadHttpResponse = false, reason = "too many frames"))
+        // Without the reason it is still a relay asking to be left alone, as before.
+        assertEquals(Backoff.Failure.RELAY, backoff.classify(1013, hadHttpResponse = false))
+        assertEquals(Backoff.Failure.RELAY, backoff.classify(1013, hadHttpResponse = false, reason = "restarting"))
+    }
+
     /** Only that exact reason: any other 4002 is still a version this relay does not speak. */
     @Test
     fun `every other use of the shared code is still final`() {

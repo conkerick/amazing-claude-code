@@ -131,7 +131,7 @@ internal class RelayLink(
             return
         }
 
-        val allowed = budget.take(minOf(waitingNow, SendBudget.BURST))
+        val allowed = budget.take(minOf(waitingNow, FLUSH_BATCH))
         if (allowed <= 0) {
             flushLater(resyncFrame)
             return
@@ -387,6 +387,18 @@ internal class RelayLink(
 
         /** The shortest wait before a flush the budget held back - see [flushLater]. */
         const val FLUSH_PAUSE_MS = 100L
+
+        /**
+         * The most one flush takes from the budget. Credit is taken before the batch goes out, so a batch
+         * held up after taking it lands in the relay's next minute on top of that minute's own credit: kept
+         * small, that overlap is eighty frames rather than the whole saving (see SendBudget.BURST).
+         *
+         * A cap on one call, not a gap between calls: another flush can follow at once, so a quiet line can
+         * still hand out its whole saving within moments. It makes a single batch smaller - it does not
+         * promise the phone, which decrypts out of order against a window of 64 (see accept in
+         * webview/src/mobile/link.ts), that frames never arrive close together.
+         */
+        const val FLUSH_BATCH = 80
 
         /** The relay's own ceiling is higher; ours is what we are willing to take in. */
         const val MAX_FRAME_BYTES = 256 * 1024

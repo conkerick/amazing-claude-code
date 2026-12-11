@@ -120,11 +120,14 @@ internal class Backoff(private val random: Random = Random.Default) {
      * will change its mind.
      *
      * One exception, told apart by the close reason because the code is shared: the relay's rate limit
-     * (see [Failure.RATE_LIMITED]). Only that exact reason - any other 4002 is still final.
+     * (see [Failure.RATE_LIMITED]). Only that exact reason - any other 4002 is still final. A relay that
+     * says it with the standard "try again later" ([TRY_AGAIN_LATER]) and the same reason is the same
+     * limit, and waits the same minute rather than the relay-is-down backoff.
      */
     fun classify(closeCode: Int, hadHttpResponse: Boolean, httpStatus: Int = 0, reason: String = ""): Failure = when {
         closeCode == DISPLACED -> Failure.DISPLACED
-        closeCode == RATE_LIMITED_CODE && reason == RATE_LIMITED_REASON -> Failure.RATE_LIMITED
+        reason == RATE_LIMITED_REASON && (closeCode == RATE_LIMITED_CODE || closeCode == TRY_AGAIN_LATER) ->
+            Failure.RATE_LIMITED
         closeCode in FATAL_CODES -> Failure.FATAL
         hadHttpResponse && httpStatus >= 500 -> Failure.RELAY
         hadHttpResponse && httpStatus == 429 -> Failure.RELAY
@@ -160,7 +163,10 @@ internal class Backoff(private val random: Random = Random.Default) {
          */
         const val DISPLACED_PAUSE_MS = 5_000L
 
-        /** The code the relay closes with when a line is over its rate - shared with a wrong version. */
+        /**
+         * The code the relay closed with when a line was over its rate - shared with a wrong version. A
+         * relay from before the fix still says this; a newer one says [TRY_AGAIN_LATER].
+         */
         const val RATE_LIMITED_CODE = 4002
 
         /** What tells the rate limit apart from a wrong version (see relay/src/server.ts). */
