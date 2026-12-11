@@ -89,7 +89,43 @@ Cola (actualizar en el mismo commit en que cambia):
 |---|---|---|
 | — | `fix/phone-answer-closed-tab` | PR #32 abierto |
 | 1 | `fix/relay-rate-limit` | Esperando: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 2 | `fix/remote-turn-state` | Esperando: «En marcha» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 2 | `fix/remote-turn-state` | Sin empezar: «En marcha» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 3 | `fix/revived-question-answered` | Sin empezar: una pregunta revivida tras reiniciar el IDE no se cierra en el teléfono |
+
+### Contexto para retomar
+
+Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos mirar y qué falta. Las líneas son
+de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
+cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
+
+**`fix/relay-rate-limit`** — hecha y subida; desplegada en la Pi y en el zip `0.13.73-fork.ee1e0ab`.
+- Falta: que el usuario confirme la prueba (cambio rápido de conversación sin lentitud, sin «Rechazado»).
+  Desde las 18:04 del 2026-12-11, sin cortes en `idea.log`.
+
+**`fix/remote-turn-state`** — el teléfono no muestra «En marcha» ni Parar con el agente trabajando.
+- Causa: la puesta al día del teléfono es la cola del diario (`CatchUp.tailOf`, `ClaudeSessionHub.kt:749`,
+  300 entradas / 1 MB); si el `status: running` o el `prompt` que abrió el turno quedó fuera, el teléfono
+  cree que está en reposo. `attach` (`ClaudeSessionHub.kt:603`) no vuelve a decir el estado del turno.
+- Enfoque (validado con el experto): en `attach`, solo en el lote del que se une y solo si la cola cortó el
+  inicio del turno, reinsertar esa entrada con su `at` original antes del resto. No un `status` nuevo:
+  reiniciaría el reloj y borraría `stopRequestedAt`/`stoppedForAccount`.
+- Revisar antes: `webview/src/mobile/feed.ts` (`applyMessage`, `case 'status'` ~294, fin de restauración).
+- Casos: inicio cortado → Parar con la hora real; reposo con subagentes → sin Parar; el turno acaba durante
+  `attach` → gana reposo; un Parar ya pedido no se borra; cambio rápido de conversación → sin duplicados.
+- Riesgo: el PR #32 también cambia `attach`; conflicto probable.
+
+**`fix/revived-question-answered`** — una pregunta respondida sigue «esperando» en el teléfono, y cada
+respuesta extra le llega al agente como mensaje nuevo.
+- Causa: tras reiniciar el IDE, la pregunta en la que acabó el reinicio revive como tarjeta (`revivedAsk`,
+  `webview/src/feed/build.ts:989`). Sin proceso que la espere, `SessionPermissions.answerAsk` (`:313`) la
+  manda como mensaje, pero no la recuerda (`remember`) ni avisa `askResolved`: el teléfono no se entera y
+  una segunda respuesta vuelve a enviarse. Visto en `idea.log`: dos `No question waiting for an answer`
+  con el mismo id.
+- Enfoque propuesto: en esa rama de `answerAsk`, si el mensaje se entregó, `remember` + `askResolved
+  "answered"`. Requiere saber si `hub.prompt(..., intoOpenTab = true)` entregó (pestaña cerrada → no marcar).
+- No tocar: que `revivedAsk` reviva aunque la conversación siguiera tras el reinicio es decisión del
+  mantenedor.
+- Riesgo: el PR #32 cambia esa misma línea de `answerAsk` (`intoOpenTab`).
 
 ## Probar juntas las ramas pendientes
 
