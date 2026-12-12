@@ -89,8 +89,15 @@ Cola (actualizar en el mismo commit en que cambia):
 |---|---|---|
 | — | `fix/phone-answer-closed-tab` | PR #32 abierto |
 | 1 | `fix/relay-rate-limit` | Esperando: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 2 | `fix/remote-turn-state` | Sin empezar: «En marcha» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 2 | `fix/remote-turn-state` | Sin empezar: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
 | 3 | `fix/revived-question-answered` | Sin empezar: una pregunta revivida tras reiniciar el IDE no se cierra en el teléfono |
+| 4 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
+| 5 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
+| 6 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
+| 7 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
+| 8 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
+| 9 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
+| 10 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
 
 ### Contexto para retomar
 
@@ -102,16 +109,18 @@ cuando la rama se integra o se descarta, su entrada se borra: el historial queda
 - Falta: que el usuario confirme la prueba (cambio rápido de conversación sin lentitud, sin «Rechazado»).
   Desde las 18:04 del 2026-12-11, sin cortes en `idea.log`.
 
-**`fix/remote-turn-state`** — el teléfono no muestra «En marcha» ni Parar con el agente trabajando.
-- Causa: la puesta al día del teléfono es la cola del diario (`CatchUp.tailOf`, `ClaudeSessionHub.kt:749`,
-  300 entradas / 1 MB); si el `status: running` o el `prompt` que abrió el turno quedó fuera, el teléfono
-  cree que está en reposo. `attach` (`ClaudeSessionHub.kt:603`) no vuelve a decir el estado del turno.
-- Enfoque (validado con el experto): en `attach`, solo en el lote del que se une y solo si la cola cortó el
-  inicio del turno, reinsertar esa entrada con su `at` original antes del resto. No un `status` nuevo:
-  reiniciaría el reloj y borraría `stopRequestedAt`/`stoppedForAccount`.
-- Revisar antes: `webview/src/mobile/feed.ts` (`applyMessage`, `case 'status'` ~294, fin de restauración).
-- Casos: inicio cortado → Parar con la hora real; reposo con subagentes → sin Parar; el turno acaba durante
-  `attach` → gana reposo; un Parar ya pedido no se borra; cambio rápido de conversación → sin duplicados.
+**`fix/remote-turn-state`** — el teléfono no muestra «En marcha»/Parar ni «Claude está pensando · X» con el
+agente trabajando.
+- Causa: la puesta al día del teléfono es la cola del diario (`CatchUp.tailOf`, 300 entradas / 1 MB); si el
+  `status: running` o el `prompt` que abrió el turno quedó fuera, el teléfono cree que está en reposo.
+- Código ya escrito en la rama, sin commit (aprobado por el experto): `SessionSnapshot.runningSeq`; `restoreFinished` lleva
+  `runningSeq`/`runningSince`/`workingSince` solo al teléfono con cola truncada; `mobile/feed.ts` reinyecta
+  el turno donde estaba su apertura (`applyHeld`). El snapshot se aplica bajo el lock del diario, `attach` lee
+  en un solo corte y `/clear` es atómico. Tras la revisión de Neon: una restauración cortada que se cerró por
+  silencio pide la siguiente vez desde 0 (`resumeSeq`), y un `promptEcho` no steering reinicia `workSince`.
+  Nota en `remote-access.md`. Descartado: reinsertar la entrada (duplica el mensaje en la paginación),
+  anteponer un `status` (rompe el reloj del trabajo) y el panel local (otra ruta de restauración).
+- Falta: el commit, el push y probarlo en vivo.
 - Riesgo: el PR #32 también cambia `attach`; conflicto probable.
 
 **`fix/revived-question-answered`** — una pregunta respondida sigue «esperando» en el teléfono, y cada
@@ -126,6 +135,58 @@ respuesta extra le llega al agente como mensaje nuevo.
 - No tocar: que `revivedAsk` reviva aunque la conversación siguiera tras el reinicio es decisión del
   mantenedor.
 - Riesgo: el PR #32 cambia esa misma línea de `answerAsk` (`intoOpenTab`).
+
+**`fix/phone-paused-time`** — el tiempo trabajado del teléfono incluye las esperas por decisiones.
+- Causa: el panel descuenta las esperas por permiso, pregunta o plan con `attentionStarted`/`attentionEnded`
+  (efecto sobre `awaitsYou` en `App.tsx`; `pausedMs`/`waitStartedAt`, `stintElapsed` en `build.ts:1235`). El
+  teléfono no emite esas acciones, ni siquiera en vivo.
+- Efecto: tras responder, «Claude está pensando · X» y la línea «Trabajó X» del final (`build.ts:1762`)
+  suman la espera. Es solo una cifra inflada: no cambia el estado.
+- Enfoque a valorar: emitir las mismas acciones en el teléfono (`mobile/feed.ts` o `mobile/App.tsx`), o
+  calcularlas en el reductor compartido. Una espera anterior a una cola truncada no se puede reconstruir sin
+  que el IDE envíe el total de pausas (como `workingSince` en `fix/remote-turn-state`).
+- Depende de `fix/remote-turn-state` (`restoreFinished`, `RunningTurn`).
+
+**Ramas 5 a 10: estado que el teléfono pierde si la entrada que lo fijó quedó fuera de la cola.** Misma raíz
+que `fix/remote-turn-state` (la cola de `CatchUp.tailOf`, o un diario que ya expulsó la entrada), pero cada una
+con su propia fuente de verdad: `ClaudeSessionHub.attach` no las reenvía fuera del diario, como sí hace con
+`queue`, `effort`, `model`, `terminal`, `modStates` o `lastContextMessage`. Encontradas en la revisión de Neon
+de `fix/remote-turn-state` (2026-12-11), ordenadas por el experto. La de decisiones pendientes se comprobó a mano en `attach`; el resto, leyendo el
+código.
+Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
+
+**`fix/mobile-restore-pending-decisions`** — la más grave: el agente espera y el teléfono no deja responder.
+- Efecto: la lista dice «Esperándote» (`SessionSnapshot.awaitsYou`), pero `Thread`/`Decision` buscan la
+  tarjeta en `feed.items` y no está.
+- Falta: `SessionPermissions.Pending` guarda id, herramienta, comando y agente, no el cuerpo de la tarjeta
+  (opciones de la pregunta, texto del plan). Hay que conservarlo y reenviarlo en `attach` solo mientras siga
+  abierto, una vez por id. Probar que se resuelva o retire durante la apertura.
+
+**`fix/mobile-restore-active-tasks`** — subagentes, workflows y comandos en segundo plano.
+- Causa: `applyTaskProgress` (`feed/tasks.ts`) solo modifica una tarjeta existente; `startBackgroundCommand`
+  exige el `tool_use` original con `run_in_background`. El snapshot solo tiene ids (`pendingAgents`,
+  `pendingCommands`).
+- Efecto: `Tasks.tsx` sin nada en marcha y sin forma de pararlos. También repara la continuidad del stint en un
+  `idle` posterior sin depender de las tarjetas.
+
+**`fix/mobile-restore-turn-phases`** — compactación (`compacting`) y `api_retry` en curso.
+- `streamStatus` comprueba `retry` y `compacting` antes de `running`; si su evento quedó fuera y la fase sigue,
+  con `fix/remote-turn-state` el teléfono dice «pensando». No ocultar «pensando» en toda restauración truncada:
+  registrar la fase en el IDE y reenviarla.
+
+**`fix/mobile-restore-carry-on-wait`** — la espera de `carryOnWait` tras un límite.
+- `conversations.carryOnOf(sessionId)` lo tiene; `attach` no lo envía. No llamar a `sendCarryOnWait` (deduplica
+  con `shownWaits` y hace `broadcast`): construir la vista para ese cliente con la semántica de `shownAt`.
+
+**`fix/mobile-restore-session-settings`** — ajustes de la conversación en la restauración.
+- `permissionMode`: `plannedMessages` solo lo manda antes del arranque; tras él depende de `init`/`mode`.
+- `fastReport`: `attach` manda lo pedido (`fastMode`), no lo que el CLI dijo (`init`/`result`).
+- `model`: va tras `restoreFinished` con la elección de arranque y puede pisar el modelo efectivo o un fallback.
+  No demostrado que sea `""` en una ruta real; probarlo antes de cambiarlo.
+
+**`fix/mobile-restore-todo-list`** — lista de tareas.
+- `TaskUpdate` sin `state.tasks[taskId]` se descarta (`build.ts` ~2189); `TaskCreate` necesita su resultado.
+  `TodoWrite` trae la lista entera: uno posterior sí la reconstruye. Probar ambos modos.
 
 ## Probar juntas las ramas pendientes
 
