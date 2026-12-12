@@ -89,7 +89,7 @@ Cola (actualizar en el mismo commit en que cambia):
 |---|---|---|
 | — | `fix/phone-answer-closed-tab` | PR #32 abierto |
 | 1 | `fix/relay-rate-limit` | Esperando: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 2 | `fix/remote-turn-state` | Sin empezar: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 2 | `fix/remote-turn-state` | Esperando: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
 | 3 | `fix/revived-question-answered` | Sin empezar: una pregunta revivida tras reiniciar el IDE no se cierra en el teléfono |
 | 4 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 5 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
@@ -98,6 +98,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 8 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
 | 9 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
 | 10 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
+| 11 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
 
 ### Contexto para retomar
 
@@ -105,7 +106,8 @@ Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos 
 de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
 
-**`fix/relay-rate-limit`** — hecha y subida; desplegada en la Pi y en el zip `0.13.73-fork.ee1e0ab`.
+**`fix/relay-rate-limit`** — hecha y subida; desplegada en la Pi y en el zip con `fork/test` (último probado:
+`0.13.73-fork.2b3dd3c`).
 - Falta: que el usuario confirme la prueba (cambio rápido de conversación sin lentitud, sin «Rechazado»).
   Desde las 18:04 del 2026-12-11, sin cortes en `idea.log`.
 
@@ -113,15 +115,23 @@ cuando la rama se integra o se descarta, su entrada se borra: el historial queda
 agente trabajando.
 - Causa: la puesta al día del teléfono es la cola del diario (`CatchUp.tailOf`, 300 entradas / 1 MB); si el
   `status: running` o el `prompt` que abrió el turno quedó fuera, el teléfono cree que está en reposo.
-- Código ya escrito en la rama, sin commit (aprobado por el experto): `SessionSnapshot.runningSeq`; `restoreFinished` lleva
+- Hecha y subida (`5421f00`, `6234905`), aprobada por el experto: `SessionSnapshot.runningSeq`; `restoreFinished` lleva
   `runningSeq`/`runningSince`/`workingSince` solo al teléfono con cola truncada; `mobile/feed.ts` reinyecta
   el turno donde estaba su apertura (`applyHeld`). El snapshot se aplica bajo el lock del diario, `attach` lee
   en un solo corte y `/clear` es atómico. Tras la revisión de Neon: una restauración cortada que se cerró por
   silencio pide la siguiente vez desde 0 (`resumeSeq`), y un `promptEcho` no steering reinicia `workSince`.
-  Nota en `remote-access.md`. Descartado: reinsertar la entrada (duplica el mensaje en la paginación),
-  anteponer un `status` (rompe el reloj del trabajo) y el panel local (otra ruta de restauración).
-- Falta: el commit, el push y probarlo en vivo.
+  Después de la prueba en vivo (`6234905`): al volver a abrir una conversación, el teléfono espera su propia
+  restauración y no aplica restos de una anterior (`awaitingRestore`). Nota en `remote-access.md`.
+  Descartado: reinsertar la entrada (duplica el mensaje en la paginación), anteponer un `status` (rompe el
+  reloj del trabajo) y el panel local (otra ruta de restauración).
+- Probada en vivo con `0.13.73-fork.2b3dd3c`: funciona. El fallo visto al volver a una conversación era el
+  teléfono con el JavaScript anterior en memoria. Falta probar `6234905` (cambios rápidos A → B → A).
 - Riesgo: el PR #32 también cambia `attach`; conflicto probable.
+
+**`fix/feedback-report-fields`** — el informe de depuración lee mal dos mensajes del IDE.
+- `FeedbackReport.panelShape` (`feedback/FeedbackReport.kt`) espera `echo` y `payload.text("status")`, pero el
+  hub emite `promptEcho` y `state`: un prompt sale como «promptEcho» sin su longitud y un estado como «status »
+  sin decir `running` o `idle`. Visto al diagnosticar `fix/remote-turn-state`. Independiente de las demás.
 
 **`fix/revived-question-answered`** — una pregunta respondida sigue «esperando» en el teléfono, y cada
 respuesta extra le llega al agente como mensaje nuevo.
@@ -212,6 +222,9 @@ git push --force-with-lease origin fork/test   # con el permiso habitual
   que trae `relay/` y el cliente del teléfono que sirve (`webview/`): en la Pi,
   `./accrelay.sh update --source fork --branch fork/test`; para volver al mantenedor,
   `./accrelay.sh update --source upstream`. La elección se guarda y el cron la respeta.
+- **Después de desplegar en la Pi, cerrar y volver a abrir la página en el teléfono.** El relay sirve el cliente
+  nuevo, pero una página o app que sigue abierta conserva en memoria el JavaScript con el que se cargó. Así se
+  dio por fallida una prueba de `fix/remote-turn-state` que funcionaba.
 
 ## Traer los cambios del mantenedor sin perder los propios
 
