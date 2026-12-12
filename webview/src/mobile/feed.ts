@@ -52,6 +52,12 @@ export interface MobileFeed {
    * Whether the restore under way was cut short - it holds the end of the conversation with a gap above
    * it. What decides whose word about that gap counts: a replay's own (see replayFinished) only when the
    * phone was handed all of it.
+   *
+   * Left standing by a restore cut short that ended by its silence rather than by its closing half, and
+   * cleared only by that half arriving in time. Such a feed lacks what the close says beside the entries
+   * - a turn under way whose opening was cut off (see RunningTurn) - and asking to continue from its number
+   * would be handed an end that is not cut, and no such word with it: the next ask starts over (see
+   * resumeSeq).
    */
   restoreCut: boolean
   /** A restore's entries, held until it is complete - each with its number, applied together with it. */
@@ -99,18 +105,99 @@ export const restoreOverdue = (feed: MobileFeed, now: number): boolean =>
   feed.restoring && now - feed.restoringSince > RESTORE_PATIENCE_MS
 
 /**
+ * A turn under way that the IDE names beside a restore cut short - see restoreFinished in protocol.ts.
+ *
+ * A phone is handed the end of a conversation, and the end of a long turn need not hold the entry that
+ * opened it: the restore came up as a conversation at rest, with no Stop over the field and no time
+ * under the answer, while the agent worked on. The IDE says which entry opened the turn and since when
+ * the work runs, beside the entries rather than as one of them: a `status` put first would read as a
+ * turn opened before everything handed over, and the end of an earlier request in that tail would be
+ * closed against it.
+ */
+export interface RunningTurn {
+  /** The journal number of the entry that opened the turn. */
+  seq: number
+  /** That entry's moment - where the turn's own count starts. */
+  since: number
+  /** When the work asked for began, which a run of turns raised by background agents shares. */
+  workSince?: number
+}
+
+/**
+ * The state with the turn the IDE named put back - at the point in the held entries where its opening
+ * stands, so whatever came after it (the turn's end, a new request) is applied over it as usual.
+ *
+ * The work's count is moved back to where the work began: a tail that lost the cards of the agents
+ * keeping it open lost the stint with them, and "Claude is thinking" counted from the latest turn they
+ * raised. Never past a request seen in the held entries ([promptAt]) - a new request is a new count -
+ * and never forward: a start the feed holds already stays.
+ */
+const withRunningTurn = (state: PanelState, turn: RunningTurn, promptAt: number | undefined): PanelState => {
+  const running: PanelState =
+    state.status === 'running'
+      ? state
+      : {
+          ...state,
+          status: 'running',
+          turnStartedAt: turn.since,
+          stintStartedAt: state.stintStartedAt ?? turn.since,
+          pausedMs: state.stintStartedAt === undefined ? 0 : state.pausedMs,
+        }
+
+  if (turn.workSince === undefined) return running
+
+  const floor = promptAt === undefined ? turn.workSince : Math.max(turn.workSince, promptAt)
+  const from = running.stintStartedAt
+  if (from !== undefined && from <= floor) return running
+
+  return { ...running, stintStartedAt: floor }
+}
+
+/** Every held entry applied in order, with the running turn put back where its opening stands. */
+const applyHeld = (feed: MobileFeed, now: number, turn: RunningTurn | undefined): PanelState => {
+  if (!turn) return feed.pending.reduce((panel, entry) => reducePanel(panel, entry.action, entry.at ?? now), feed.state)
+
+  let state = feed.state
+  let promptAt: number | undefined
+  let told = false
+
+  for (const entry of feed.pending) {
+    if (!told && entry.seq !== undefined && entry.seq > turn.seq) {
+      state = withRunningTurn(state, turn, promptAt)
+      told = true
+    }
+
+    const at = entry.at ?? now
+    state = reducePanel(state, entry.action, at)
+    if (!told && entry.action.kind === 'prompt' && !entry.action.steering) promptAt = at
+  }
+
+  return told ? state : withRunningTurn(state, turn, promptAt)
+}
+
+/**
  * End a restore with what it has - everything held is applied, and its numbers with it.
+ *
+ * [turn] is a turn under way the IDE named for a restore cut short (see RunningTurn); nothing when the
+ * restore ends by its silence.
  *
  * Returns the same feed when there is no restore to end, so a timer that fires late renders nothing.
  */
-export const settleRestore = (feed: MobileFeed, now: number): MobileFeed => {
+export const settleRestore = (feed: MobileFeed, now: number, turn?: RunningTurn): MobileFeed => {
   if (!feed.restoring) return feed
 
-  const state = feed.pending.reduce((panel, entry) => reducePanel(panel, entry.action, entry.at ?? now), feed.state)
+  const state = applyHeld(feed, now, turn)
   const seq = feed.pending.reduce((last, entry) => entry.seq ?? last, feed.seq)
 
   return { ...feed, state, seq, loaded: true, restoring: false, restoringSince: 0, pending: [], keptUpTo: 0 }
 }
+
+/**
+ * The number a reconnect asks to continue from: the one applied, or nothing at all after a restore cut short
+ * that never heard its close (see MobileFeed.restoreCut). Nothing does not mean the whole journal - a phone is
+ * handed the end of a conversation either way - and the restore it brings replaces the screen.
+ */
+export const resumeSeq = (feed: MobileFeed): number => (feed.restoreCut ? 0 : feed.seq)
 
 export const emptyFeed = (): MobileFeed => ({
   state: initialPanelState,
@@ -244,7 +331,24 @@ export const applyMessage = (
     case 'restoreFinished': {
       // A restore only begins with restoreStarted, and a closing half with no beginning is the end of one
       // that has already been settled by its silence - applied, and there is nothing left to hold.
-      return { ...settleRestore({ ...feed, restoring: true }, now), seq: message.upTo }
+      //
+      // A turn under way is put back only on a restore still held and cut short: a closing half that comes
+      // after the silence settled it finds a feed live entries have moved on since.
+      const turn =
+        feed.restoring &&
+        feed.restoreCut &&
+        message.runningSeq !== undefined &&
+        message.runningSince !== undefined &&
+        message.runningSeq <= message.upTo
+          ? { seq: message.runningSeq, since: message.runningSince, workSince: message.workingSince }
+          : undefined
+
+      // A close heard in time leaves nothing missing; a late one does not undo the restore it missed.
+      return {
+        ...settleRestore({ ...feed, restoring: true }, now, turn),
+        seq: message.upTo,
+        restoreCut: feed.restoring ? false : feed.restoreCut,
+      }
     }
 
     case 'agent':

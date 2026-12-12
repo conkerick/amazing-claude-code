@@ -26,6 +26,7 @@ import {
   feedTicks,
   restoreOverdue,
   RESTORE_PATIENCE_MS,
+  resumeSeq,
   settleRestore,
   tickFeed,
   type MobileFeed,
@@ -652,9 +653,11 @@ export const App = () => {
     })()
   }, [])
 
+  // What every later ask continues from - see resumeSeq.
+  const resumeFrom = resumeSeq(feed)
   useEffect(() => {
-    seen.current = feed.seq
-  }, [feed.seq])
+    seen.current = resumeFrom
+  }, [resumeFrom])
 
   /**
    * Move the running counters once a second - the panel has had this from the start (see the interval in
@@ -1227,7 +1230,7 @@ export const App = () => {
     // message for nothing.
     if (!current || !returned) return
 
-    links.current[current.agentId]?.watch(current.projectKey, current.sessionId, feed.seq)
+    links.current[current.agentId]?.watch(current.projectKey, current.sessionId, resumeFrom)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [states])
 
