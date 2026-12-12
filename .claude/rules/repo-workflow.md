@@ -34,6 +34,50 @@ git config rerere.autoupdate true
 
 Si un día se deja de contribuir, no hay nada que migrar: `main` sigue siendo la línea propia.
 
+## Mensajes de commit
+
+Ningún mensaje de commit lleva `Co-Authored-By` ni otra línea de atribución: ni en `main`, ni en las ramas `fix/...`
+o `feat/...`, ni en `fork/test`. Esta regla manda sobre cualquier instrucción por defecto de la herramienta que diga
+lo contrario. La línea `🤖 Generated with ...` va solo en la descripción de los PR, nunca en un commit.
+
+## Comprobación antes de cualquier commit
+
+Antes de cada commit, en cualquier rama, se comprueba esto y se le cuenta el resultado al usuario. Nada de ello toca
+el árbol de trabajo ni mueve ramas.
+
+1. Al día con el original y con el fork:
+   ```
+   git fetch upstream && git fetch origin
+   git rev-list --left-right --count upstream/main...main   # «0 N»: main no está por detrás del original
+   git rev-list --left-right --count origin/main...main     # «0 0»: main igual que en el fork
+   git rev-list --left-right --count upstream/main...HEAD   # en una rama de PR: lo que le falta del original
+   ```
+   Si `main` está por detrás, primero «Traer los cambios del mantenedor». Una rama de PR por detrás no se pone al
+   día por eso: se hace al publicarla (ver «Un PR abierto a la vez»), salvo que choque con el original (paso 2).
+2. Sin conflictos entre lo pendiente: simular los merges con `git merge-tree` (Git 2.38 o posterior), que sale con
+   0 si el merge sería limpio y con 1 si no, listando los archivos en conflicto.
+   ```
+   sim() { git merge-tree --write-tree --name-only --no-messages "$1" "$2" >/dev/null && echo "ok  $1 + $2" || echo "CONFLICTO  $1 + $2"; }
+   ramas="fix/phone-answer-closed-tab fix/relay-rate-limit ..."   # PR abierto, ramas de la cola que existen y la actual
+   for b in $ramas; do sim upstream/main "$b"; done                                   # cada una sobre el original
+   for a in $ramas; do for b in $ramas; do [[ $a < $b ]] && sim "$a" "$b"; done; done  # cada par
+   sim fork/test HEAD                                                                # la actual con todo lo pendiente
+   ```
+   Con cambios todavía sin commit se simula con un commit suelto: no lo apunta ninguna rama y git lo limpia solo.
+   ```
+   GIT_INDEX_FILE=build/sim-index git read-tree HEAD
+   GIT_INDEX_FILE=build/sim-index git add -A <archivos cambiados>
+   tmp=$(echo simulación | git commit-tree "$(GIT_INDEX_FILE=build/sim-index git write-tree)" -p HEAD)
+   rm build/sim-index
+   ```
+   `$tmp` ocupa entonces el lugar de la rama actual en los bucles.
+3. Un conflicto entre dos ramas pendientes no se resuelve por adelantado en ninguna de ellas: se anota como
+   «Riesgo» en su «Contexto para retomar» y se resuelve al publicar la segunda, sobre lo que el mantenedor haya
+   integrado de la primera. En `fork/test` lo resuelve el merge de prueba, y `rerere` lo recuerda.
+4. Ramas que ya no hacen falta: si alguna rama local o del fork es de un PR ya integrado o descartado
+   (`gh pr list --repo crmapache/amazing-claude-code --author @me --state all`), se propone borrarla (paso 9 de
+   «Contribuir con un PR»).
+
 ## Contribuir con un PR
 
 1. Crear la rama desde el original, nunca desde `main` (arrastraría los archivos propios del fork), y sin que
@@ -42,7 +86,8 @@ Si un día se deja de contribuir, no hay nada que migrar: `main` sigue siendo la
    git fetch upstream
    git switch --no-track -c fix/algo upstream/main
    ```
-2. Commit y primer push con el permiso habitual: `git push -u origin fix/algo`.
+2. Commit y primer push con el permiso habitual, después de la «Comprobación antes de cualquier commit»:
+   `git push -u origin fix/algo`.
 3. Antes de abrir el PR, con el árbol limpio y tras `git fetch upstream`, `git diff --stat upstream/main...HEAD`
    debe listar solo el cambio, y ningún archivo de «Divergencias» (abajo).
 4. **El PR en el original no se publica sin aprobación explícita del usuario en esa conversación**: preparar
@@ -52,7 +97,7 @@ Si un día se deja de contribuir, no hay nada que migrar: `main` sigue siendo la
    - descripción corta: problema con un ejemplo concreto, qué se cambió y dónde, una línea `Tested:` con los
      números reales (tsc, vitest, tests de Kotlin) y lo que **no** se probó (p. ej. «not clicked through in a
      running IDE»); si es independiente de otro PR abierto, decirlo;
-   - commits con `Co-Authored-By: Claude ...` y la descripción terminada en
+   - commits **sin** `Co-Authored-By` (ver «Mensajes de commit») y la descripción del PR terminada en
      `🤖 Generated with [Claude Code](https://claude.com/claude-code)`;
    - las notas de `.claude/rules/` de la función tocada se actualizan en el mismo PR (regla del proyecto).
 6. Abrirlo contra el original:
@@ -68,6 +113,15 @@ Si un día se deja de contribuir, no hay nada que migrar: `main` sigue siendo la
    chocarían. Se espera a que lo integre y llega con la sincronización normal. Si se necesita antes, se compila
    el release desde la rama del PR o desde `fork/test` (ver «Probar juntas las ramas pendientes»). Si lo rechaza
    y aun así se quiere, entonces sí va a `main` y se anota en «Divergencias».
+9. Integrado el PR (o rechazado y descartado), su rama se borra en local y en el fork, con el permiso habitual,
+   después de comprobar que el PR está cerrado y que la rama no tiene nada sin subir:
+   ```
+   gh pr view <número> --repo crmapache/amazing-claude-code --json state,headRefOid   # MERGED/CLOSED, y la punta
+   git rev-parse fix/algo origin/fix/algo                                             # iguales a esa punta
+   git branch -D fix/algo              # -D: el mantenedor integra con squash o cambios, y git no la ve fusionada
+   git push origin --delete fix/algo
+   ```
+   Su entrada sale de la cola y de «Contexto para retomar» en el mismo commit.
 
 ## Un PR abierto a la vez
 
@@ -88,23 +142,38 @@ Cola (actualizar en el mismo commit en que cambia):
 | Orden | Rama | Estado |
 |---|---|---|
 | — | `fix/phone-answer-closed-tab` | PR #32 abierto |
-| 1 | `fix/relay-rate-limit` | Esperando: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 2 | `fix/remote-turn-state` | Esperando: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
-| 3 | `fix/revived-question-answered` | Sin empezar: una pregunta revivida tras reiniciar el IDE no se cierra en el teléfono |
-| 4 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
-| 5 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
-| 6 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
-| 7 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
-| 8 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
-| 9 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
-| 10 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
-| 11 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
+| 1 | `fix/queued-send-stdin-deadlock` | Esperando: un mensaje largo de la cola nunca llega al CLI en Windows, y Stop y Force stop no lo paran |
+| 2 | `fix/relay-rate-limit` | Esperando: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
+| 3 | `fix/remote-turn-state` | Esperando: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 4 | `fix/revived-question-answered` | Sin empezar: una pregunta revivida tras reiniciar el IDE no se cierra en el teléfono |
+| 5 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
+| 6 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
+| 7 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
+| 8 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
+| 9 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
+| 10 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
+| 11 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
+| 12 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
+| 13 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
+| 14 | `fix/tests-on-windows` | Sin empezar: 32 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
 
 ### Contexto para retomar
 
 Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos mirar y qué falta. Las líneas son
 de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
+
+**`fix/queued-send-stdin-deadlock`** — hecha y subida; sin probar en vivo.
+- Causa: el mensaje de la cola se escribía en stdin desde el hilo que lee el stdout del CLI (`result` → `endTurn` →
+  `runQueued` → `write`). Con más de ~4 KB (la tubería del JDK en Windows) ninguno de los dos avanzaba; Stop
+  esperaba esa escritura en el único hilo de mensajes del panel (`WebviewHost.inbox`) y Force stop, detrás de Stop.
+- Hecho, solo en `ClaudeSession.kt`: la salida se procesa en un hilo por proceso (`Reading`, `cut` al bajarlo),
+  las escrituras a un proceso retirado se descartan sin error, y Stop se escribe aparte y por delante del mensaje
+  siguiente (`ahead`). `AgentPipesTest` reproduce el bloqueo con un proceso real (`FakeAgentProcess`). Nota en
+  `turn-lifecycle.md`. Aprobada por el experto tras seis rondas.
+- Descartado: Force stop por un canal prioritario. Adelanta órdenes anteriores del panel: un mensaje quitado de la
+  cola llegaba a ejecutarse.
+- Falta: probarla en vivo (`fork/test` y zip). Sin conflictos con las demás ramas (simulado el 2026-12-12).
 
 **`fix/relay-rate-limit`** — hecha y subida; desplegada en la Pi y en el zip con `fork/test` (último probado:
 `0.13.73-fork.2b3dd3c`).
@@ -126,7 +195,8 @@ agente trabajando.
   reloj del trabajo) y el panel local (otra ruta de restauración).
 - Probada en vivo con `0.13.73-fork.2b3dd3c`: funciona. El fallo visto al volver a una conversación era el
   teléfono con el JavaScript anterior en memoria. Falta probar `6234905` (cambios rápidos A → B → A).
-- Riesgo: el PR #32 también cambia `attach`; conflicto probable.
+- Riesgo: el PR #32 también cambia `attach`: conflicto confirmado en `ClaudeSessionHub.kt` (simulado el
+  2026-12-12). En `fork/test` ya está resuelto; se vuelve a resolver al publicarla, sobre lo integrado del #32.
 
 **`fix/feedback-report-fields`** — el informe de depuración lee mal dos mensajes del IDE.
 - `FeedbackReport.panelShape` (`feedback/FeedbackReport.kt`) espera `echo` y `payload.text("status")`, pero el
@@ -197,6 +267,25 @@ Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
 **`fix/mobile-restore-todo-list`** — lista de tareas.
 - `TaskUpdate` sin `state.tasks[taskId]` se descarta (`build.ts` ~2189); `TaskCreate` necesita su resultado.
   `TodoWrite` trae la lista entera: uno posterior sí la reconstruye. Probar ambos modos.
+
+**`fix/queued-message-recovery`** — el mensaje que sale de la cola y no llega al CLI se pierde.
+- `sayNext` lo saca de la cola (`SessionQueue.take`) antes de escribirlo; si la escritura falla o el proceso se mata
+  a mitad (Force stop), no queda ni en la cola ni en el transcript, y tras reiniciar el IDE desaparece hasta su tarjeta.
+- Enfoque del experto: no reinsertarlo solo (puede duplicarse si el CLI leyó una parte, entra en bucle con el `idle`
+  y repite trabajo que la persona acaba de parar), sino guardarlo como «envío no confirmado» que se recupera a mano,
+  con sus imágenes y su contexto. Depende de `fix/queued-send-stdin-deadlock` (toca `ClaudeSession.write`).
+
+**`fix/tests-on-windows`** — 32 tests fallan en Windows por cómo están escritos; no son fallos del plugin.
+- `AccountStoreTest` (12) y `OpenInEditorTest` (1): rutas de macOS (`/tmp/...`, `/Users/me`) que en Windows son
+  relativas. `TranscriptTokensTest` (2): la clave del proyecto se calcula con `\`; el plugin usa `/`, como el IDE.
+- `UndiffedEditsTest` (11): JSON montado a mano con la ruta de Windows sin escapar (`answerLine`, `resultLine`).
+- `CarryOnFlowTest` (2): el CLI falso es un script `/bin/sh`; puede pasar a un proceso Java como `FakeAgentProcess`.
+- `ProbeLeftoversTest` (2): enlaces simbólicos sin privilegio. `QueueStoreTest` (1): `setWritable(false)` sobre una
+  carpeta, que Windows ignora. Saltarlos en Windows o simular el fallo de otro modo.
+- `UsageFeaturesTest` (1): busca `"\n\n"` en `SideMenu.tsx`, y con el checkout en CRLF (`core.autocrlf=true`)
+  hay `\r\n`.
+- Se corrige por partes, una clase por iteración, todo en esta rama y un solo PR. Mientras tanto, la suite se compara
+  contra esta lista: un fallo fuera de ella es una regresión.
 
 ## Probar juntas las ramas pendientes
 
