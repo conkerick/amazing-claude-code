@@ -5,7 +5,7 @@ import { contextOf } from '../feed/build'
 import { streamStatus } from '../feed/streamStatus'
 import type { CardState } from '../hooks/useCardState'
 import { RemoteClock } from './clock'
-import { applyMessage, emptyFeed, feedTicks, restoreOverdue, RESTORE_PATIENCE_MS, resumeSeq, settleRestore, tickFeed } from './feed'
+import { applyMessage, askedFeed, emptyFeed, feedTicks, restoreOverdue, RESTORE_PATIENCE_MS, resumeSeq, settleRestore, tickFeed } from './feed'
 
 /** Nothing expanded and nothing answered - the little of a card's state that streamStatus reads. */
 const emptyCards: CardState = {
@@ -1060,6 +1060,65 @@ describe('the phone building a conversation', () => {
       ].reduce((feed, one) => applyMessage(feed, one, THERE), late)
       expect(again.state.status).toBe('running')
       expect(resumeSeq(again)).toBe(60)
+    })
+
+    /**
+     * Back to a conversation whose earlier restore is still being handed out: what is left of it comes
+     * first. Applied as live traffic it built a feed at rest under that restore's number, and a restore
+     * lost on the way left a feed the next ask continued instead of starting over.
+     */
+    it('waits for the restore it asked for, past what is left of an older one', () => {
+      const asked = askedFeed()
+      const leftOver = [
+        said(525, THERE),
+        message({ type: 'restoreFinished', sessionId: 'main', upTo: 530, runningSeq: 10, runningSince: THERE - MINUTE }),
+        message({ type: 'restoreStarted', sessionId: 'main', from: 469, truncated: false }),
+      ].reduce((feed, one) => applyMessage(feed, one, THERE), asked)
+
+      expect(leftOver).toBe(asked)
+      expect(resumeSeq(leftOver)).toBe(0)
+
+      const restored = [
+        message({ type: 'restoreStarted', sessionId: 'main', from: 0, truncated: true }),
+        said(600, THERE),
+        message({ type: 'restoreFinished', sessionId: 'main', upTo: 600, runningSeq: 10, runningSince: THERE - MINUTE }),
+        said(601, THERE),
+      ].reduce((feed, one) => applyMessage(feed, one, THERE), leftOver)
+
+      expect(restored.awaitingRestore).toBe(false)
+      expect(restored.state.status).toBe('running')
+      expect(restored.seq).toBe(601)
+    })
+
+    /** A message with no number still applies, but is no restore: the screen goes on asking for one. */
+    it('keeps waiting when a message with no number arrives before the restore', () => {
+      const waiting = [
+        said(525, THERE),
+        message({ type: 'restoreFinished', sessionId: 'main', upTo: 530 }),
+        message({ type: 'effort', sessionId: 'main', effort: 'high' }),
+        message({ type: 'streamingText', sessionId: 'main', text: 'working', thinking: '' }),
+      ].reduce((feed, one) => applyMessage(feed, one, THERE), askedFeed())
+
+      expect(waiting.awaitingRestore).toBe(true)
+      expect(waiting.loaded).toBe(false)
+      expect(waiting.seq).toBe(0)
+      expect(waiting.lastHeld).toBeUndefined()
+      expect(resumeSeq(waiting)).toBe(0)
+      expect(waiting.state.effort).toBe('high')
+      expect(applyMessage(waiting, said(531, THERE), THERE)).toBe(waiting)
+    })
+
+    it('keeps waiting for the restore it asked for across a reset of the conversation', () => {
+      const reset = applyMessage(askedFeed(), message({ type: 'sessionReset', sessionId: 'main' }), THERE)
+      expect(reset.awaitingRestore).toBe(true)
+      expect(reset.loaded).toBe(false)
+
+      const finished = [
+        message({ type: 'restoreStarted', sessionId: 'main', from: 0 }),
+        message({ type: 'restoreFinished', sessionId: 'main', upTo: 0 }),
+      ].reduce((feed, one) => applyMessage(feed, one, THERE), reset)
+      expect(finished.awaitingRestore).toBe(false)
+      expect(finished.loaded).toBe(true)
     })
 
     it('continues from its number after a restore that was not cut', () => {

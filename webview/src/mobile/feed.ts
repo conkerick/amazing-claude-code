@@ -84,6 +84,20 @@ export interface MobileFeed {
    * from, and outlives a feed replaced.
    */
   lastHeld?: number
+  /**
+   * Set when the screen has just been given an empty feed for a conversation and asked for its restore
+   * (see `enter` in mobile/App.tsx), cleared by that restore's `restoreStarted`.
+   *
+   * What arrives in between with a journal number cannot be told to belong to that restore, and most
+   * often it is left of an older one: the device's queue goes on handing out a restore asked for before
+   * the screen moved away, and coming back to the same conversation lets it through the screen's filter.
+   * Applied as live traffic, its entries built a feed at rest with that restore's number - and its late
+   * close moved the number on without a word about the turn - so a restore lost on the way left a feed
+   * that the next ask continued instead of starting over (see resumeSeq). Waiting costs nothing that was
+   * not lost already: the restore asked for is one from nothing, and replaces whatever was on screen.
+   * Messages with no number still apply, but do not count as the conversation loaded.
+   */
+  awaitingRestore: boolean
 }
 
 /**
@@ -208,7 +222,11 @@ export const emptyFeed = (): MobileFeed => ({
   restoreCut: false,
   pending: [],
   keptUpTo: 0,
+  awaitingRestore: false,
 })
+
+/** An empty feed for a conversation whose restore has just been asked for - see MobileFeed.awaitingRestore. */
+export const askedFeed = (): MobileFeed => ({ ...emptyFeed(), awaitingRestore: true })
 
 /**
  * Whether anything in this feed is measured against the clock and so has to be moved once a second.
@@ -268,6 +286,16 @@ export const applyMessage = (
   // feed will hold - see MobileFeed.lastHeld.
   const lastHeld = message.seq ?? feed.lastHeld
 
+  // Left of an older restore of this conversation - see MobileFeed.awaitingRestore. One that continues a
+  // number is older too: the restore asked for is one from nothing.
+  if (feed.awaitingRestore) {
+    const stale =
+      message.seq !== undefined ||
+      message.type === 'restoreFinished' ||
+      (message.type === 'restoreStarted' && message.from !== 0)
+    if (stale) return feed
+  }
+
   const collect = (action: PanelAction): MobileFeed => {
     if (feed.restoring) {
       // On screen already - it arrived live ahead of the restore that repeats it (see keptUpTo).
@@ -284,7 +312,9 @@ export const applyMessage = (
       return { ...settled, lastHeld, seq: Math.max(settled.seq, seq), state: reducePanel(settled.state, action, at) }
     }
 
-    return { ...feed, lastHeld, seq, loaded: true, state: reducePanel(feed.state, action, at) }
+    // Not loaded while the restore asked for has not begun: what is applied meanwhile (an effort, a model)
+    // is no restore, and taken for one it stopped the screen asking again (see MobileFeed.awaitingRestore).
+    return { ...feed, lastHeld, seq, loaded: !feed.awaitingRestore, state: reducePanel(feed.state, action, at) }
   }
 
   switch (message.type) {
@@ -325,6 +355,7 @@ export const applyMessage = (
         keptUpTo: fresh ? 0 : feed.seq,
         // A feed replaced holds none of what it held - see MobileFeed.lastHeld.
         lastHeld: fresh ? undefined : feed.lastHeld,
+        awaitingRestore: false,
       }
     }
 
@@ -528,7 +559,7 @@ export const applyMessage = (
     case 'sessionReset':
       // Still loaded: the conversation was wiped rather than never heard about, and saying "loading"
       // over a tab that is genuinely empty now would wait for something that is not coming.
-      return { ...emptyFeed(), seq, loaded: feed.loaded }
+      return { ...emptyFeed(), seq, loaded: feed.loaded, awaitingRestore: feed.awaitingRestore }
 
     default:
       // Everything else is about the project or about a screen the phone does not have. Skipped rather
