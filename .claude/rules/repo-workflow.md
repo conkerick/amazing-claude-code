@@ -148,9 +148,9 @@ Cola (actualizar en el mismo commit en que cambia):
 | Orden | Rama | Estado |
 |---|---|---|
 | — | `fix/phone-answer-closed-tab` | PR #32 abierto |
-| 1 | `fix/queued-send-stdin-deadlock` | Esperando: un mensaje largo de la cola nunca llega al CLI en Windows, y Stop y Force stop no lo paran |
-| 2 | `fix/relay-rate-limit` | Esperando: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 3 | `fix/remote-turn-state` | Esperando: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 1 | `fix/queued-send-stdin-deadlock` | Validada, en espera del PR: un mensaje largo de la cola nunca llega al CLI en Windows, y Stop y Force stop no lo paran |
+| 2 | `fix/relay-rate-limit` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
+| 3 | `fix/remote-turn-state` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
 | 4 | `fix/revived-question-answered` | Sin empezar: una pregunta revivida tras reiniciar el IDE no se cierra en el teléfono |
 | 5 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 6 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
@@ -162,7 +162,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 12 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
 | 13 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
 | 14 | `fix/tests-on-windows` | Sin empezar: 32 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
-| 15 | `fix/restore-tab-first-turn` | Esperando: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
+| 15 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
 | 16 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
 
 ### Contexto para retomar
@@ -171,7 +171,7 @@ Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos 
 de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
 
-**`fix/queued-send-stdin-deadlock`** — hecha y subida; probada en vivo y aprobada por el usuario.
+**`fix/queued-send-stdin-deadlock`** — validada: probada en vivo y aprobada por el usuario; en espera del PR.
 - Causa: el mensaje de la cola se escribía en stdin desde el hilo que lee el stdout del CLI (`result` → `endTurn` →
   `runQueued` → `write`). Con más de ~4 KB (la tubería del JDK en Windows) ninguno de los dos avanzaba; Stop
   esperaba esa escritura en el único hilo de mensajes del panel (`WebviewHost.inbox`) y Force stop, detrás de Stop.
@@ -181,13 +181,16 @@ cuando la rama se integra o se descarta, su entrada se borra: el historial queda
   `turn-lifecycle.md`. Aprobada por el experto tras seis rondas.
 - Descartado: Force stop por un canal prioritario. Adelanta órdenes anteriores del panel: un mensaje quitado de la
   cola llegaba a ejecutarse.
-- Probada con `0.13.73-fork.e2405e0` (uso normal, sin incidencias) y aprobada por el usuario para publicarla
-  (2026-12-16). Candidata a segundo PR como excepción a «Un PR abierto a la vez», tras probar
-  `0.13.75-fork.134bcda`; el PR se publica solo con la aprobación del paso 4. Sin conflictos con las demás ramas
-  ni con 0.13.75 (simulado el 2026-12-16).
+- Probada con `0.13.73-fork.e2405e0` (uso normal, sin incidencias) y con `0.13.75-fork.134bcda`: un mensaje de
+  4,6 KB puesto en cola durante un turno de 14 llamadas llegó al CLI 0,7 s después de acabar el turno (marcas de
+  tiempo del transcript, 2026-12-16). Stop en un turno abierto desde la cola no se probó a mano.
+- Al día con 0.13.75 (merge `668b1d1`; suite completa: 1853 tests, los 32 fallos conocidos). Título y descripción
+  del PR preparados el 2026-12-16 (título: «fix(session): a long queued message no longer hangs a tab on
+  Windows»); se publica con la aprobación del paso 4, quizá como excepción a «Un PR abierto a la vez». Sin
+  conflictos con las demás ramas (simulado el 2026-12-16).
 
-**`fix/relay-rate-limit`** — hecha y subida; probada en vivo (relay en la Pi y zip `0.13.73-fork.e2405e0`) y
-aprobada por el usuario (2026-12-16).
+**`fix/relay-rate-limit`** — validada: probada en vivo (relay en la Pi y zip `0.13.73-fork.e2405e0`) y aprobada
+por el usuario (2026-12-16); en espera del PR.
 
 **`fix/remote-turn-state`** — el teléfono no muestra «En marcha»/Parar ni «Claude está pensando · X» con el
 agente trabajando.
@@ -204,7 +207,7 @@ agente trabajando.
   reloj del trabajo) y el panel local (otra ruta de restauración).
 - Probada en vivo con `0.13.73-fork.2b3dd3c`: funciona. El fallo visto al volver a una conversación era el
   teléfono con el JavaScript anterior en memoria. Con `6234905`, probada con `0.13.73-fork.e2405e0` y aprobada
-  por el usuario (2026-12-16).
+  por el usuario (2026-12-16): validada, en espera del PR.
 - Riesgo: el PR #32 también cambia `attach`: conflicto confirmado en `ClaudeSessionHub.kt` (simulado el
   2026-12-16). En `fork/test` ya está resuelto; se vuelve a resolver al publicarla, sobre lo integrado del #32.
 
@@ -300,7 +303,7 @@ Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
 - Se corrige por partes, una clase por iteración, todo en esta rama y un solo PR. Mientras tanto, la suite se compara
   contra esta lista: un fallo fuera de ella es una regresión.
 
-**`fix/restore-tab-first-turn`** — hecha y subida (`2729b2d`); sin probar en vivo.
+**`fix/restore-tab-first-turn`** — validada (`2729b2d`): probada en vivo y aprobada por el usuario; en espera del PR.
 - Causa: la lista de pestañas se guardaba al enviar el primer mensaje, antes de que el CLI diera el id de la
   conversación nueva, y nada la volvía a guardar hasta el final de ese turno. Un reinicio forzado de Windows a los
   7 minutos del primer turno (2026-12-15) devolvió la pestaña sin conversación y `TabMemory.restorable` la descartó;
@@ -311,8 +314,10 @@ Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
   Aprobada por el experto y revisada por Neon.
 - Descartado: persistir solo con el turno en marcha (el id efímero de un proceso despertado sin mensaje ya lo
   recuperan `lostTranscript` y `bringBackFork`) y el arreglo de la carrera de `TabMemory.flush` (otro tema).
-- Falta: probarla en vivo con el paso manual de `restore-tabs.md`, en `0.13.75-fork.134bcda`. Sin conflictos con
-  las demás ramas (simulado el 2026-12-16).
+- Probada con `0.13.75-fork.134bcda` (2026-12-16) con el paso manual de `restore-tabs.md`: `explora` en una
+  pestaña nueva, sin título, y el IDE matado a mitad del primer turno; volvió con su conversación (`Restored 2
+  tabs of 2 remembered`). Una prueba anterior con un mensaje de 501 caracteres no contaba: su título llegó a los
+  3 s y guardó la pestaña por su cuenta. Sin conflictos con las demás ramas (simulado el 2026-12-16).
 
 **`fix/history-conversation-id`** — el historial del panel no permite distinguir conversaciones con el mismo título.
 - Visto en el mismo incidente: la conversación estaba en el historial (primera fila de «Hoy»), pero con el mismo
