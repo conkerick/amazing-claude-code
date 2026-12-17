@@ -20,7 +20,7 @@ import kotlinx.serialization.json.put
  */
 class SessionFanOutTest : BasePlatformTestCase() {
 
-    private class Recorder(override val id: String) : SessionClient {
+    private class Recorder(override val id: String, override val isLocal: Boolean = false) : SessionClient {
         // Written from whatever thread the hub delivers on while the test reads it on its own: a plain list
         // failed `any { }` with ConcurrentModificationException now and then (caught in a release run). This
         // one is read as a snapshot.
@@ -264,6 +264,78 @@ class SessionFanOutTest : BasePlatformTestCase() {
         hub.attach(joining.id)
 
         assertFalse(joining.received.any { it.contains("\"sessionId\":\"cleared\"") && it.contains("\"type\":\"context\"") })
+    }
+
+    private fun said(sessionId: String) = buildJsonObject {
+        put("type", "agent")
+        put("sessionId", sessionId)
+        put("event", buildJsonObject {
+            put("type", "assistant")
+            put("message", buildJsonObject { put("role", "assistant") })
+        })
+    }.toString()
+
+    private fun joinMidTurn(sessionId: String, client: Recorder, maxEntries: Int = 3): String {
+        hub().register(client)
+        hub().attach(client.id, catchUp = ClaudeSessionHub.CatchUp(sessions = setOf(sessionId), maxEntries = maxEntries))
+        return client.received.single { it.contains("\"type\":\"restoreFinished\"") && it.contains("\"sessionId\":\"$sessionId\"") }
+    }
+
+    /**
+     * A phone handed the end of a long turn - the entry that opened it left behind the cut. It drew the
+     * conversation at rest, with no Stop and no time under the answer, while the agent worked on. It is
+     * told which entry opened the turn and since when the work runs, beside the entries rather than as a
+     * `status` of its own (see RunningTurn in mobile/feed.ts).
+     */
+    fun testAPhoneJoiningALongTurnIsToldWhichEntryOpenedIt() {
+        val hub = hub()
+        status(hub, "long-turn", SessionSnapshot.STATUS_RUNNING)
+        val opening = hub.lastSeq("long-turn")
+        val since = hub.snapshotOf("long-turn").changedAt
+        repeat(5) { hub.broadcast("long-turn", said("long-turn")) }
+        // A message written into the turn says `running` again - which is not where the turn began.
+        status(hub, "long-turn", SessionSnapshot.STATUS_RUNNING)
+        repeat(5) { hub.broadcast("long-turn", said("long-turn")) }
+        val last = hub.lastSeq("long-turn")
+
+        val finished = joinMidTurn("long-turn", Recorder("phone-long-turn"))
+
+        assertTrue(finished, finished.contains("\"runningSeq\":$opening"))
+        assertTrue(finished, finished.contains("\"runningSince\":$since"))
+        // A turn of its own is the whole of the work here: the work began with it.
+        assertTrue(finished, finished.contains("\"workingSince\":$since"))
+        assertTrue(finished, finished.contains("\"upTo\":$last"))
+        // Told beside the entries: nothing is written into the journal for it.
+        assertEquals(last, hub.lastSeq("long-turn"))
+    }
+
+    /** A turn that has ended, a tail that holds everything, and the panel are told nothing of the kind. */
+    fun testOnlyAPhoneCutShortOfARunningTurnIsToldOfIt() {
+        val hub = hub()
+        status(hub, "ended-turn", SessionSnapshot.STATUS_RUNNING)
+        repeat(5) { hub.broadcast("ended-turn", said("ended-turn")) }
+        status(hub, "ended-turn", SessionSnapshot.STATUS_IDLE)
+        assertFalse(joinMidTurn("ended-turn", Recorder("phone-ended")).contains("runningSeq"))
+
+        status(hub, "whole-turn", SessionSnapshot.STATUS_RUNNING)
+        hub.broadcast("whole-turn", said("whole-turn"))
+        assertFalse(joinMidTurn("whole-turn", Recorder("phone-whole"), maxEntries = 50).contains("runningSeq"))
+
+        status(hub, "desk-turn", SessionSnapshot.STATUS_RUNNING)
+        repeat(5) { hub.broadcast("desk-turn", said("desk-turn")) }
+        assertFalse(joinMidTurn("desk-turn", Recorder("desk", isLocal = true)).contains("runningSeq"))
+    }
+
+    /** `/clear` ends the turn with the conversation: the journal starts over with its mark, and nothing runs. */
+    fun testACleanSlateLeavesNoTurnToTellAPhoneOf() {
+        val hub = hub()
+        status(hub, "cleared-turn", SessionSnapshot.STATUS_RUNNING)
+        hub.onAgentLine("cleared-turn", """{"type":"conversation_reset"}""")
+        repeat(5) { hub.broadcast("cleared-turn", said("cleared-turn")) }
+
+        assertEquals(SessionSnapshot.STATUS_IDLE, hub.snapshotOf("cleared-turn").status)
+        assertEquals(0L, hub.snapshotOf("cleared-turn").runningSeq)
+        assertFalse(joinMidTurn("cleared-turn", Recorder("phone-cleared")).contains("runningSeq"))
     }
 
     /** The number to come back with is the journal's last, not the last one handed over. */
