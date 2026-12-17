@@ -126,7 +126,8 @@ el árbol de trabajo ni mueve ramas.
 ## Un PR abierto a la vez
 
 Para no saturar al mantenedor, **en el original hay como máximo un PR nuestro abierto**. El siguiente se
-publica solo cuando el anterior se integró o se rechazó, y siempre con la aprobación del paso 4.
+publica solo cuando el anterior se integró o se rechazó, y siempre con la aprobación del paso 4. Puede haber
+excepciones, siempre con la aprobación explícita del usuario para ese PR concreto.
 
 - Las correcciones siguen haciéndose en su propia rama `fix/...` desde `upstream/main`, y se suben al fork
   (`git push -u origin fix/...`, con el permiso habitual): subir una rama al fork no abre nada en el original.
@@ -165,7 +166,7 @@ Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos 
 de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
 
-**`fix/queued-send-stdin-deadlock`** — hecha y subida; sin probar en vivo.
+**`fix/queued-send-stdin-deadlock`** — hecha y subida; probada en vivo y aprobada por el usuario.
 - Causa: el mensaje de la cola se escribía en stdin desde el hilo que lee el stdout del CLI (`result` → `endTurn` →
   `runQueued` → `write`). Con más de ~4 KB (la tubería del JDK en Windows) ninguno de los dos avanzaba; Stop
   esperaba esa escritura en el único hilo de mensajes del panel (`WebviewHost.inbox`) y Force stop, detrás de Stop.
@@ -175,12 +176,13 @@ cuando la rama se integra o se descarta, su entrada se borra: el historial queda
   `turn-lifecycle.md`. Aprobada por el experto tras seis rondas.
 - Descartado: Force stop por un canal prioritario. Adelanta órdenes anteriores del panel: un mensaje quitado de la
   cola llegaba a ejecutarse.
-- Falta: probarla en vivo (`fork/test` y zip). Sin conflictos con las demás ramas (simulado el 2026-12-12).
+- Probada con `0.13.73-fork.e2405e0` (uso normal, sin incidencias) y aprobada por el usuario para publicarla
+  (2026-12-16). Candidata a segundo PR como excepción a «Un PR abierto a la vez», tras probar
+  `0.13.75-fork.134bcda`; el PR se publica solo con la aprobación del paso 4. Sin conflictos con las demás ramas
+  ni con 0.13.75 (simulado el 2026-12-16).
 
-**`fix/relay-rate-limit`** — hecha y subida; desplegada en la Pi y en el zip con `fork/test` (último probado:
-`0.13.73-fork.2b3dd3c`).
-- Falta: que el usuario confirme la prueba (cambio rápido de conversación sin lentitud, sin «Rechazado»).
-  Desde las 18:04 del 2026-12-11, sin cortes en `idea.log`.
+**`fix/relay-rate-limit`** — hecha y subida; probada en vivo (relay en la Pi y zip `0.13.73-fork.e2405e0`) y
+aprobada por el usuario (2026-12-16).
 
 **`fix/remote-turn-state`** — el teléfono no muestra «En marcha»/Parar ni «Claude está pensando · X» con el
 agente trabajando.
@@ -196,9 +198,10 @@ agente trabajando.
   Descartado: reinsertar la entrada (duplica el mensaje en la paginación), anteponer un `status` (rompe el
   reloj del trabajo) y el panel local (otra ruta de restauración).
 - Probada en vivo con `0.13.73-fork.2b3dd3c`: funciona. El fallo visto al volver a una conversación era el
-  teléfono con el JavaScript anterior en memoria. Falta probar `6234905` (cambios rápidos A → B → A).
+  teléfono con el JavaScript anterior en memoria. Con `6234905`, probada con `0.13.73-fork.e2405e0` y aprobada
+  por el usuario (2026-12-16).
 - Riesgo: el PR #32 también cambia `attach`: conflicto confirmado en `ClaudeSessionHub.kt` (simulado el
-  2026-12-12). En `fork/test` ya está resuelto; se vuelve a resolver al publicarla, sobre lo integrado del #32.
+  2026-12-16). En `fork/test` ya está resuelto; se vuelve a resolver al publicarla, sobre lo integrado del #32.
 
 **`fix/feedback-report-fields`** — el informe de depuración lee mal dos mensajes del IDE.
 - `FeedbackReport.panelShape` (`feedback/FeedbackReport.kt`) espera `echo` y `payload.text("status")`, pero el
@@ -303,8 +306,8 @@ Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
   Aprobada por el experto y revisada por Neon.
 - Descartado: persistir solo con el turno en marcha (el id efímero de un proceso despertado sin mensaje ya lo
   recuperan `lostTranscript` y `bringBackFork`) y el arreglo de la carrera de `TabMemory.flush` (otro tema).
-- Falta: probarla en vivo con el paso manual de `restore-tabs.md` (`fork/test` y zip). Sin conflictos con las demás
-  ramas (simulado el 2026-12-15).
+- Falta: probarla en vivo con el paso manual de `restore-tabs.md`, en `0.13.75-fork.134bcda`. Sin conflictos con
+  las demás ramas (simulado el 2026-12-16).
 
 **`fix/history-conversation-id`** — el historial del panel no permite distinguir conversaciones con el mismo título.
 - Visto en el mismo incidente: la conversación estaba en el historial (primera fila de «Hoy»), pero con el mismo
@@ -399,6 +402,9 @@ Marketplace la reemplazará si se acepta la actualización.
   Sin `JAVA_HOME` ni `java` en el `PATH`, usa el JBR de un IDE de JetBrains en `C:\Program Files\JetBrains`.
   Para tests de Kotlin a mano:
   `JAVA_HOME="/c/Program Files/JetBrains/<IDE>/jbr" ./gradlew test --tests '...' -x installWebview -x buildWebview`.
+  Si tras cambiar de rama salen decenas de `NoSuchMethodError` en los tests, no son fallos: la caché de Gradle
+  (`org.gradle.caching`) devolvió tests compilados contra las clases de otra rama, y `clean` no la vacía. Se
+  repite con `--rerun-tasks --no-build-cache` (visto al rehacer `fork/test` el 2026-12-16).
 - **Linux / WSL:** necesita JDK 21+, Node y pnpm instalados; ahí el script ejecuta `gradlew buildPlugin` sin
   rodeos. En WSL conviene clonar dentro del sistema de archivos de Linux, no en `/mnt/...` (mucho más lento).
 
