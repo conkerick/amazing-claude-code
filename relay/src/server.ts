@@ -5,7 +5,7 @@ import { RELAY_VERSION, type Config } from './config.js'
 import { readBody } from './http/body.js'
 import { serveStatic } from './http/static.js'
 import { Pushes, readPushKeys } from './push/push.js'
-import { CLOSE_BAD_ADDRESS, CLOSE_BAD_VERSION, Hub, type Kind } from './routing/hub.js'
+import { CLOSE_BAD_ADDRESS, CLOSE_BAD_VERSION, CLOSE_TRY_AGAIN_LATER, Hub, type Kind } from './routing/hub.js'
 import { Mailboxes } from './routing/mailbox.js'
 import { addressHint, decodeAddress, encodeAddress, FrameError, FrameType, parse, WIRE_VERSION } from './wire/frame.js'
 
@@ -305,6 +305,8 @@ export const createRelay = (config: Config, log: (line: string) => void): Relay 
   hub.open(address, kind, connection, Date.now())
   log(`${kind} ${addressHint(address)} connected (${hub.count()} live)`)
 
+  // An IDE's line carries every phone and every project it has; a phone's, one conversation.
+  const rate = kind === 'agent' ? config.agentRateFramesPerMinute : config.rateFramesPerMinute
   let frames = 0
   const window = setInterval(() => {
     frames = 0
@@ -319,9 +321,9 @@ export const createRelay = (config: Config, log: (line: string) => void): Relay 
     }
 
     frames += 1
-    if (frames > config.rateFramesPerMinute) {
+    if (frames > rate) {
       log(`${addressHint(address)} is over its rate - closing`)
-      connection.close(CLOSE_BAD_VERSION, 'too many frames')
+      connection.close(CLOSE_TRY_AGAIN_LATER, 'too many frames')
       return
     }
 
