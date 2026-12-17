@@ -40,6 +40,11 @@ Ningún mensaje de commit lleva `Co-Authored-By` ni otra línea de atribución: 
 o `feat/...`, ni en `fork/test`. Esta regla manda sobre cualquier instrucción por defecto de la herramienta que diga
 lo contrario. La línea `🤖 Generated with ...` va solo en la descripción de los PR, nunca en un commit.
 
+Ningún mensaje de commit menciona un PR o issue con `#número`, `GH-número`, `crmapache/amazing-claude-code#número`
+ni su URL: el fork no tiene issues, así que GitHub los resuelve contra el original y el commit aparece en el
+historial de ese PR (pasó con `95bce0a`). Se escribe «PR 32» o el nombre de la rama. La descripción de un PR en el
+original sí puede citar otros PR.
+
 ## Comprobación antes de cualquier commit
 
 Antes de cada commit, en cualquier rama, se comprueba esto y se le cuenta el resultado al usuario. Nada de ello toca
