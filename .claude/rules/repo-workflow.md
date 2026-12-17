@@ -156,6 +156,8 @@ Cola (actualizar en el mismo commit en que cambia):
 | 12 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
 | 13 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
 | 14 | `fix/tests-on-windows` | Sin empezar: 32 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
+| 15 | `fix/restore-tab-first-turn` | Esperando: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
+| 16 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
 
 ### Contexto para retomar
 
@@ -284,8 +286,34 @@ Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
   carpeta, que Windows ignora. Saltarlos en Windows o simular el fallo de otro modo.
 - `UsageFeaturesTest` (1): busca `"\n\n"` en `SideMenu.tsx`, y con el checkout en CRLF (`core.autocrlf=true`)
   hay `\r\n`.
+- Fuera de Kotlin, `pnpm test` en `relay/` falla 2 veces (`src/http/static.test.ts` y su copia compilada en `dist/`):
+  «does not follow a link out of the folder it serves» crea un enlace simbólico sin privilegio (`EPERM: symlink`).
+  Visto al traer 0.13.74 (2026-12-15).
 - Se corrige por partes, una clase por iteración, todo en esta rama y un solo PR. Mientras tanto, la suite se compara
   contra esta lista: un fallo fuera de ella es una regresión.
+
+**`fix/restore-tab-first-turn`** — hecha y subida (`2729b2d`); sin probar en vivo.
+- Causa: la lista de pestañas se guardaba al enviar el primer mensaje, antes de que el CLI diera el id de la
+  conversación nueva, y nada la volvía a guardar hasta el final de ese turno. Un reinicio forzado de Windows a los
+  7 minutos del primer turno (2026-12-15) devolvió la pestaña sin conversación y `TabMemory.restorable` la descartó;
+  el transcript seguía intacto.
+- Hecho: `ClaudeSession.onConversationBorn` avisa al aprender el id de una conversación nueva o de un fork, y el hub
+  guarda las pestañas en ese momento. No avisa una continuación que arranca con otro id; `/clear` limpia la
+  continuación pendiente. Tests en `ClaudeSessionsTest` y `NewConversationRememberedTest`; nota en `restore-tabs.md`.
+  Aprobada por el experto y revisada por Neon.
+- Descartado: persistir solo con el turno en marcha (el id efímero de un proceso despertado sin mensaje ya lo
+  recuperan `lostTranscript` y `bringBackFork`) y el arreglo de la carrera de `TabMemory.flush` (otro tema).
+- Falta: probarla en vivo con el paso manual de `restore-tabs.md` (`fork/test` y zip). Sin conflictos con las demás
+  ramas (simulado el 2026-12-15).
+
+**`fix/history-conversation-id`** — el historial del panel no permite distinguir conversaciones con el mismo título.
+- Visto en el mismo incidente: la conversación estaba en el historial (primera fila de «Hoy»), pero con el mismo
+  título heurístico que otras 6 del día.
+- Plan validado por el experto: mostrar los 8 primeros caracteres del id en la línea de metadatos de las filas del
+  historial del panel (`Entry` en `History.tsx`; el tooltip ya tiene el id completo), y traducir `describeWhen`
+  (`feed/when.ts`, «today» fijo en inglés y fecha con el locale del navegador) en sus 7 llamadas, reutilizando
+  `scenarios.when.todayAt` y `useLocale()`. Sin «ayer». Comprobar que el id no se corte con el panel estrecho.
+- Independiente de las demás ramas.
 
 ## Probar juntas las ramas pendientes
 
