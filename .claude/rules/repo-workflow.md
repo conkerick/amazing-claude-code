@@ -164,6 +164,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 14 | `fix/tests-on-windows` | Sin empezar: 32 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
 | 15 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
 | 16 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
+| 17 | `fix/model-menu-versions` | Hecha, falta probarla en vivo: el menú MODEL mostraba versiones escritas a mano («Opus 5») y la barra, las reales (5.6) |
 
 ### Contexto para retomar
 
@@ -327,6 +328,17 @@ Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
   (`feed/when.ts`, «today» fijo en inglés y fecha con el locale del navegador) en sus 7 llamadas, reutilizando
   `scenarios.when.todayAt` y `useLocale()`. Sin «ayer». Comprobar que el id no se corte con el panel estrecho.
 - Independiente de las demás ramas.
+
+**`fix/model-menu-versions`** — hecha y subida (`942b3cc`), aprobada por el experto; falta probarla en vivo.
+- Causa: `modelOptions` (`webview/src/catalog.ts`) cambia la descripción del CLI por la traducción propia, y los 10
+  diccionarios llevaban la versión escrita («Opus 5 · …»). La barra lee `resolved`, que sí es el modelo real.
+- Hecho: los diccionarios guardan solo la frase y `generationOf` antepone la versión sacada de `resolved`; si no se
+  lee con seguridad (proxy, Bedrock, Vertex, sin catálogo) no se muestra ninguna. «Por defecto» se describe como el
+  modelo predeterminado de Claude Code. Un test impide volver a escribir versiones. Nota en `models.md`.
+- Descartado: mostrar la descripción del CLI (llega en inglés y con precios).
+- Visto y fuera de esta rama: `modelOptions` marca los modelos no disponibles con `tag`, pero no con `disabled`, así
+  que se pueden elegir.
+- Independiente de las demás ramas y sin conflictos con ellas (simulado el 2026-12-21).
 
 ## Probar juntas las ramas pendientes
 
