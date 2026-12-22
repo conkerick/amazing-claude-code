@@ -148,23 +148,23 @@ Cola (actualizar en el mismo commit en que cambia):
 | Orden | Rama | Estado |
 |---|---|---|
 | — | `fix/phone-answer-closed-tab` | PR #32 abierto |
-| 1 | `fix/queued-send-stdin-deadlock` | Validada, en espera del PR: un mensaje largo de la cola nunca llega al CLI en Windows, y Stop y Force stop no lo paran |
-| 2 | `fix/relay-rate-limit` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 3 | `fix/remote-turn-state` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
-| 4 | `fix/revived-question-answered` | Sin empezar: una pregunta revivida tras reiniciar el IDE no se cierra en el teléfono |
-| 5 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
-| 6 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
-| 7 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
-| 8 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
-| 9 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
-| 10 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
-| 11 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
-| 12 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
-| 13 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
-| 14 | `fix/tests-on-windows` | Sin empezar: 32 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
-| 15 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
-| 16 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
-| 17 | `fix/model-menu-versions` | Hecha, falta probarla en vivo: el menú MODEL mostraba versiones escritas a mano («Opus 5») y la barra, las reales (5.6) |
+| 1 | `fix/model-menu-versions` | Validada; se publica como excepción a «un PR a la vez», con la aprobación del paso 4 pendiente: el menú MODEL mostraba versiones escritas a mano («Opus 5») y la barra, las reales (5.6) |
+| 2 | `fix/queued-send-stdin-deadlock` | Validada, en espera del PR: un mensaje largo de la cola nunca llega al CLI en Windows, y Stop y Force stop no lo paran |
+| 3 | `fix/relay-rate-limit` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
+| 4 | `fix/remote-turn-state` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 5 | `fix/revived-question-answered` | Sin empezar: una pregunta revivida tras reiniciar el IDE no se cierra en el teléfono |
+| 6 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
+| 7 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
+| 8 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
+| 9 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
+| 10 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
+| 11 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
+| 12 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
+| 13 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
+| 14 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
+| 15 | `fix/tests-on-windows` | Sin empezar: 32 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
+| 16 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
+| 17 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
 
 ### Contexto para retomar
 
@@ -241,7 +241,7 @@ respuesta extra le llega al agente como mensaje nuevo.
   que el IDE envíe el total de pausas (como `workingSince` en `fix/remote-turn-state`).
 - Depende de `fix/remote-turn-state` (`restoreFinished`, `RunningTurn`).
 
-**Ramas 5 a 10: estado que el teléfono pierde si la entrada que lo fijó quedó fuera de la cola.** Misma raíz
+**Ramas `fix/mobile-restore-*`: estado que el teléfono pierde si la entrada que lo fijó quedó fuera de la cola.** Misma raíz
 que `fix/remote-turn-state` (la cola de `CatchUp.tailOf`, o un diario que ya expulsó la entrada), pero cada una
 con su propia fuente de verdad: `ClaudeSessionHub.attach` no las reenvía fuera del diario, como sí hace con
 `queue`, `effort`, `model`, `terminal`, `modStates` o `lastContextMessage`. Encontradas en la revisión de Neon
@@ -329,7 +329,8 @@ Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
   `scenarios.when.todayAt` y `useLocale()`. Sin «ayer». Comprobar que el id no se corte con el panel estrecho.
 - Independiente de las demás ramas.
 
-**`fix/model-menu-versions`** — hecha y subida (`942b3cc`), aprobada por el experto; falta probarla en vivo.
+**`fix/model-menu-versions`** — validada (`942b3cc`): probada en vivo con `0.13.77-fork.c64418c` y
+aprobada por el usuario (2026-12-21); en espera de la aprobación para publicar el PR.
 - Causa: `modelOptions` (`webview/src/catalog.ts`) cambia la descripción del CLI por la traducción propia, y los 10
   diccionarios llevaban la versión escrita («Opus 5 · …»). La barra lee `resolved`, que sí es el modelo real.
 - Hecho: los diccionarios guardan solo la frase y `generationOf` antepone la versión sacada de `resolved`; si no se
@@ -338,6 +339,7 @@ Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
 - Descartado: mostrar la descripción del CLI (llega en inglés y con precios).
 - Visto y fuera de esta rama: `modelOptions` marca los modelos no disponibles con `tag`, pero no con `disabled`, así
   que se pueden elegir.
+- Afecta a los 10 idiomas y no depende del sistema operativo (comprobado el 2026-12-21): el PR no menciona ninguno.
 - Independiente de las demás ramas y sin conflictos con ellas (simulado el 2026-12-21).
 
 ## Probar juntas las ramas pendientes
