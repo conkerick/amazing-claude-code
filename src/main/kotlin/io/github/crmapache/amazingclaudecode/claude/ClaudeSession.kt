@@ -206,8 +206,11 @@ internal class ClaudeSession(
      * A process of this conversation has just come up. Whatever the previous one's mods had put on the
      * screens went with it - a process that is replaced rather than stopped reports no finish (see
      * processTerminated) - so this is the moment that state is let go of (see ModLines).
+     *
+     * [continued] - it was launched over a conversation already written, its own or a fork's source, and may
+     * go on counting from that one's totals rather than from zero.
      */
-    private val onProcessStarted: () -> Unit = {},
+    private val onProcessStarted: (continued: Boolean) -> Unit = {},
     /**
      * Whether [conversationId] is held by a terminal - one the panel opened for it, or a live process somebody
      * else started over the same transcript - so that no process of this conversation may come up now (see
@@ -2000,7 +2003,7 @@ internal class ClaudeSession(
 
         process.startNotify()
         runCatching { process.process.pid() }.getOrNull()?.let(raised::add)
-        onProcessStarted()
+        onProcessStarted(continuing != null || forkLaunched?.at != null)
         startedAt = System.currentTimeMillis()
         announcedOnce = false
         namedAs = null

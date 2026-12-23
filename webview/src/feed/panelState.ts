@@ -1,5 +1,6 @@
 import type { FastModeReport } from './fastMode'
 import type { SavedPin } from './pins'
+import type { SpendTotals } from './turnSpend'
 import type {
   AgentEvent,
   AgentStatus,
@@ -294,6 +295,16 @@ export interface PanelState {
   pausedMs: number
   /** When the current wait for a person's decision began - undefined when we are not waiting. */
   waitStartedAt?: number
+  /**
+   * The CLI's running totals as the last turn left them - what the next turn's are measured from (see
+   * feed/turnSpend.ts). Undefined when there is no telling where the count stands.
+   */
+  spendTotals?: SpendTotals
+  /**
+   * The same totals at the start of the stint: what the row closing the whole work is measured from. `lost` once
+   * a turn of it could not be counted - the figures of the turns left would pass for the whole work's.
+   */
+  stintSpendTotals?: SpendTotals | 'lost'
   /**
    * What was written while the agent was busy and will be said the moment it comes free, in order.
    *
@@ -649,6 +660,8 @@ export type PanelAction =
    * subagent, a background command) dies with it, and nothing else would ever say so.
    */
   | { kind: 'processReplaced' }
+  /** A process came up under the tab and counts its totals from a start of its own - see processStarted in protocol.ts. */
+  | { kind: 'processStarted'; continued: boolean }
   /**
    * The process died on its own. Everything that was "running" would hang like that forever unless it is
    * closed outright and the user told what happened.

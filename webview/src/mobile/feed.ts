@@ -401,6 +401,9 @@ export const applyMessage = (
     case 'processReplaced':
       return collect({ kind: 'processReplaced' })
 
+    case 'processStarted':
+      return collect({ kind: 'processStarted', continued: message.continued })
+
     /*
      * A past conversation opened in the tab has finished replaying, and the IDE says what lies above the
      * page it replayed (see replayTranscript in the hub) - the boundary the next page is asked for by, or

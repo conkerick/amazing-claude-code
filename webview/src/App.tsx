@@ -3124,6 +3124,10 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
             feed({ session: message.sessionId, action: { kind: 'processReplaced' } })
             break
 
+          case 'processStarted':
+            feed({ session: message.sessionId, action: { kind: 'processStarted', continued: message.continued } })
+            break
+
           case 'picked':
             addToDraft({ kind: 'chip', chip: { kind: message.kind, value: message.value } })
             break

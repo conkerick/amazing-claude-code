@@ -182,7 +182,8 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
             // conversations are open, and the next process must come up the way it was just left.
             settingSources = { SettingSources.of(project) },
             onAccountOutranked = { sessionId, names -> sendAccountOutranked(sessionId, names) },
-            onProcessStarted = { sessionId ->
+            onProcessStarted = { sessionId, continued ->
+                sendProcessStarted(sessionId, continued)
                 letModsGo(sessionId)
                 catalog.commandsProcessStarted(sessionId)
             },
@@ -3332,6 +3333,24 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
             buildJsonObject {
                 put("type", "processReplaced")
                 put("sessionId", sessionId)
+            }.toString(),
+        )
+    }
+
+    /**
+     * A process has come up under a tab, and its running totals are its own (see feed/turnSpend.ts).
+     *
+     * Said on every start, and not only where a process is replaced: one put to sleep, handed to a terminal or
+     * killed by hand goes without a word. In the journal, because the turns it separates are there too - a
+     * client handed them without this would measure one process's totals by another's.
+     */
+    private fun sendProcessStarted(sessionId: String, continued: Boolean) {
+        broadcast(
+            sessionId,
+            buildJsonObject {
+                put("type", "processStarted")
+                put("sessionId", sessionId)
+                put("continued", continued)
             }.toString(),
         )
     }

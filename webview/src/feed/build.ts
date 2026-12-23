@@ -29,6 +29,7 @@ import { replayedMessage } from './replayed'
 import { applyChangesReverted, closeChanges, noteChanges, settleChanges } from './changes'
 import { editorOfBlocks } from './editorContext'
 import { applyModEvent } from './mods'
+import { spendOfUsage, spendSince, spendStart, type Spend, type SpendTotals } from './turnSpend'
 import { fastModeShown, type FastModeReport } from './fastMode'
 import { readPlan, readQuestions, readTodos } from './toolInput'
 import { readReview } from './findings'
@@ -255,6 +256,8 @@ export const reducePanel = (state: PanelState, action: PanelAction, now = Date.n
         // charge the agent with the minutes spent waiting for a decision earlier in the same work.
         pausedMs: stintOver || stintStarts ? 0 : state.pausedMs,
         waitStartedAt: action.status === 'idle' ? undefined : state.waitStartedAt,
+        // A turn that ended without a result spent something nobody named: the next one's totals would carry it.
+        ...(stoppedSilently ? COUNT_LOST : stintStarts ? { stintSpendTotals: state.spendTotals } : {}),
         seq: stoppedSilently ? closing.seq + 1 : state.seq,
         turnChanges: closing.turnChanges,
         startedAt: settled?.startedAt ?? state.startedAt,
@@ -366,6 +369,9 @@ export const reducePanel = (state: PanelState, action: PanelAction, now = Date.n
     case 'processReplaced':
       return applyProcessReplaced(withoutSuggestion(state), now)
 
+    case 'processStarted':
+      return startCount(state, action.continued)
+
     case 'streamPrimed': {
       // The same identifier the first delta would have handed out, and for the same reason: the card
       // being printed and the finished one have to be one node to React, or the reveal animation breaks
@@ -416,6 +422,7 @@ export const reducePanel = (state: PanelState, action: PanelAction, now = Date.n
         ownSwapDue: state.ownSwap ? true : state.ownSwapDue,
         // A new request - a new count, whatever was going on before it (see PanelState.stintStartedAt).
         stintStartedAt: now,
+        stintSpendTotals: state.spendTotals,
         pausedMs: 0,
         waitStartedAt: undefined,
         streamingText: '',
@@ -506,6 +513,8 @@ export const reducePanel = (state: PanelState, action: PanelAction, now = Date.n
     case 'checkpoint':
       return {
         ...state,
+        // Turns are missing under this mark, and what they spent would fall on the first one after it.
+        ...(action.targetKey === 'notKept' ? COUNT_LOST : {}),
         seq: state.seq + 1,
         items: [
           ...state.items,
@@ -1089,6 +1098,9 @@ const applyRewound = (state: PanelState, uuid: string, all: boolean, now: number
 
   const cut: PanelState = {
     ...state,
+    // A turn cut off half-way has no result to say what it spent, and the results of the finished ones have left
+    // the journal: a client built from it afterwards would measure the next turn from before them.
+    ...COUNT_LOST,
     items: marked
       ? kept
       : [...kept, { id: `rewound-${state.seq}`, kind: 'checkpoint', chip: 'REWIND', target: '', targetKey: 'rewound' }],
@@ -1531,6 +1543,9 @@ const applyAgentEvent = (
         context: undefined,
         liveContextUsed: undefined,
         cost: 0,
+        // The CLI starts its totals over with the conversation, so this zero is known rather than supposed.
+        spendTotals: {},
+        stintSpendTotals: undefined,
         tasks: {},
         tasksCarried: false,
         pendingTasks: {},
@@ -1761,9 +1776,15 @@ const applyAgentEvent = (
         stintOver && !replay && state.stintStartedAt !== undefined ? stintElapsed(state, now) : undefined,
       )
       const stats = resultStats(outcome)
+      // Over the same stretch as the time beside it: the whole stint where the row speaks for one. Nothing from
+      // a replay, whose totals belong to a process long gone.
+      const { spend, ...totals } = replay
+        ? { spend: undefined }
+        : countSpend(state, event, stintOver && state.stintStartedAt !== undefined)
 
       return {
         ...withError,
+        ...totals,
         startedAt,
         status: 'idle',
         streamingText: '',
@@ -1788,7 +1809,7 @@ const applyAgentEvent = (
         suppressNextMeta: false,
         items: state.suppressNextMeta
           ? settled
-          : [...settled, { id: `meta-${withError.seq}`, kind: 'meta', stats, outcome }],
+          : [...settled, { id: `meta-${withError.seq}`, kind: 'meta', stats, outcome, ...(spend ? { spend } : {}) }],
       }
     }
 
@@ -2864,9 +2885,55 @@ const withoutEmpty = (usage?: AgentUsage): AgentUsage | undefined => {
 /** The caption of an interrupted turn - one for every route it could have broken off by. */
 export const STOPPED_BY_YOU = 'Stopped by you'
 
+/** Something was spent that no row will name: neither the next turn nor the stint around it can be measured. */
+const COUNT_LOST: Pick<PanelState, 'spendTotals' | 'stintSpendTotals'> = {
+  spendTotals: undefined,
+  stintSpendTotals: 'lost',
+}
+
 /**
- * How the turn ended, out of a result event: tokens, price and model are noise under every turn, and out
- * of all of it only the duration is wanted.
+ * A process came up, and its totals start from zero - or, over a conversation already written, from nobody
+ * knows where (see turnSpend.ts).
+ *
+ * A stint nothing has been counted into starts with it: the message that raises a process is said before the
+ * process is up. One that already holds a turn has lost its beginning.
+ */
+const startCount = (state: PanelState, continued: boolean): PanelState => {
+  const totals: SpendTotals | undefined = continued ? undefined : {}
+  const first = state.stintSpendTotals === state.spendTotals
+
+  return { ...state, spendTotals: totals, stintSpendTotals: first ? totals : 'lost' }
+}
+
+/**
+ * What a turn's result says was spent, and the totals the next one is measured from (see turnSpend.ts).
+ *
+ * [whole] asks for the stint rather than for this turn. A stint is measured from its own start only while
+ * every turn in it carried on from the one before: once the count was lost somewhere inside, the row says
+ * nothing - the last turn's figures beside the whole work's time would be a lie about the work.
+ */
+const countSpend = (
+  state: PanelState,
+  event: Extract<AgentEvent, { type: 'result' }>,
+  whole: boolean,
+): Pick<PanelState, 'spendTotals' | 'stintSpendTotals'> & { spend?: Spend } => {
+  const totals = event.modelUsage
+  const turnFrom = spendStart(state.spendTotals, totals, event.usage)
+  // Nothing has been counted since the stint began, so this turn is its first.
+  const first = state.stintSpendTotals === state.spendTotals
+  const unbroken = turnFrom !== undefined && turnFrom === state.spendTotals
+  const stintFrom = (first ? turnFrom : unbroken ? state.stintSpendTotals : undefined) ?? 'lost'
+
+  const from = whole ? stintFrom : turnFrom
+  const counted = totals && from && from !== 'lost' ? spendSince(from, totals) : undefined
+  const ownOnly = !whole || first ? spendOfUsage(event.usage) : undefined
+
+  return { spend: counted ?? ownOnly, spendTotals: totals, stintSpendTotals: stintFrom }
+}
+
+/**
+ * How the turn ended, out of a result event: its state and its duration. What it spent is counted apart (see
+ * countSpend) and stays out of the marker below.
  *
  * This is what the row on screen is worded from, and what the marker beside it is built out of.
  */
@@ -2917,6 +2984,16 @@ export const formatTokens = (value: number): string => {
   // "1000.0k" on the meter reads worse than "1.0M".
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
   return value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(value)
+}
+
+/**
+ * "893.6k in / 4.0k out / ~$0.33" - a reading off an instrument rather than words, so it is the same in every
+ * language. The tilde because the price is an estimate of the CLI's, not what a plan charges.
+ */
+export const formatSpend = ({ input, output, costUsd }: Spend): string => {
+  const tokens = `${formatTokens(input)} in / ${formatTokens(output)} out`
+  if (!costUsd) return tokens
+  return `${tokens} / ${costUsd < 0.01 ? '<$0.01' : `~$${costUsd.toFixed(2)}`}`
 }
 
 /** The text of a finished CONTEXT card - with real before and after figures and a time, when the IDE sent them. */

@@ -1774,6 +1774,11 @@ type ShellMessageBody =
    */
   | { type: 'processReplaced'; sessionId: string }
   /**
+   * A process has come up under the tab, and the totals its results carry are counted from its own start - see
+   * feed/turnSpend.ts. `continued`: over a conversation already written, so that start is not known to be zero.
+   */
+  | { type: 'processStarted'; sessionId: string; continued: boolean }
+  /**
    * The machine's Claude accounts, and whether it can keep two of them apart at all.
    *
    * `capability` is proven on the machine rather than assumed: the mechanism rests on an undocumented
@@ -3710,6 +3715,21 @@ export interface AgentResultUsage extends AgentUsage {
   iterations?: AgentUsage[]
 }
 
+/** One model's share of the conversation so far - a running total, the subagents included. */
+export interface AgentModelUsage {
+  contextWindow?: number
+  inputTokens?: number
+  outputTokens?: number
+  cacheReadInputTokens?: number
+  cacheCreationInputTokens?: number
+  costUSD?: number
+  /**
+   * Which prices `costUSD` was counted by: the public list, the organisation's own table, or a guess for a
+   * model the CLI has no price for. Absent before 2.1.246.
+   */
+  costBasis?: 'list' | 'managed' | 'unknown'
+}
+
 export interface AgentResultEvent {
   type: 'result'
   subtype: string
@@ -3732,10 +3752,10 @@ export interface AgentResultEvent {
   session_id?: string
   usage?: AgentResultUsage
   /**
-   * Every model the conversation has used so far, by the CLI's model id, with the window the CLI itself
-   * gives it - read for that window alone (see contextWindows in feed/build).
+   * Every model the conversation has used so far, by the CLI's model id: the window the CLI itself gives it
+   * (see contextWindows in feed/build) and what went through it (see feed/turnSpend.ts).
    */
-  modelUsage?: Record<string, { contextWindow?: number }>
+  modelUsage?: Record<string, AgentModelUsage>
   /** The same two as on `system/init`, at the turn's end - see feed/fastMode.ts. */
   fast_mode_state?: 'on' | 'off' | 'cooldown'
   fast_mode_disabled_reason?: string
