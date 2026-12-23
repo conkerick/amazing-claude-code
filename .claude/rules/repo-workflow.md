@@ -172,8 +172,9 @@ Cola (actualizar en el mismo commit en que cambia):
 | 17 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
 | 18 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
 | 19 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
-| 20 | `fix/command-with-image` | En curso: un comando enviado con imágenes llega al agente como texto (hecho y probado en vivo); el mismo fallo con texto delante del comando (`!`, escenario, archivo o cita), sin empezar, va en el mismo PR |
+| 20 | `fix/command-with-image` | Validada; PR preparado, a falta de la confirmación del usuario: un comando enviado con imágenes llega al agente como texto |
 | 21 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
+| 22 | `fix/command-behind-text` | Hecha y revisada, sin commit ni prueba en vivo; va después de la 20: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 
 ### Contexto para retomar
 
@@ -409,26 +410,32 @@ existe.
 - Descartado: imágenes delante en todos los mensajes. `PromptDelivery.sameMessage` depende del orden actual y un mensaje
   normal podría enviarse dos veces.
 - Probado en vivo con `0.13.79-fork.6b65816` (2026-12-23, visto en el transcript): `/working-steps` con una imagen se
-  expandió, y el agente respondió con datos que solo están en el cuerpo del comando y describió la imagen. Falta
-  confirmar que la miniatura siga al reiniciar el IDE.
+  expandió, el agente respondió con datos que solo están en el cuerpo del comando y describió la imagen, y la miniatura
+  siguió ahí al reiniciar el IDE (confirmado por el usuario).
+- En Linux (WSL): 1883 tests de Kotlin y 0 fallos, 1897 del webview, y el CLI se comporta igual con el orden de los
+  bloques. Sin probar: el IDE en Linux, y macOS.
 - Un archivo que no es imagen no rompe el comando si va detrás: viaja como `@ruta` dentro del texto (160 de 160 en los
   transcripts, y un PDF probado contra el CLI).
-- **Falta, en esta rama y antes del PR** (misma causa: hay texto delante del comando). Ya pasa en el original; los dos
-  primeros los encontró Neon:
-  - tras ejecutar algo con `!`, su salida se antepone al mensaje siguiente (`shellText(runs)` en `App.tsx:5596`).
-    Reproducido contra el CLI: pegada al texto, el comando no se expande; en un bloque propio delante, sí, y el modelo
-    la recibe;
-  - el primer mensaje al continuar un escenario en el chat lleva delante `AFTER_SCENARIO_HEAD`
-    (`ClaudeSessions.releasedRole`). Visto leyendo el código;
-  - un archivo puesto antes del comando (`@doc.pdf /comando ...`). Reproducido contra el CLI: no se expande;
-  - una cita: `composePrompt` (`feed/tokens.ts`) la pone siempre delante del texto. Visto leyendo el código; la prueba
-    contra el CLI se cortó sin respuesta.
-- Enfoque: enviar lo que añade el plugin como bloque propio delante del comando. El archivo antes del comando lo escribe
-  así la persona: decidir si se trata igual. Cuidado: con el texto pegado,
-  `PromptDelivery.isCommand` da `false` y el comando no espera al final del turno; y ese bloque quedaría en el registro
-  `isMeta`, que la búsqueda ignora (`TranscriptText`): lo ejecutado con `!` dejaría de encontrarse ahí.
-- Sin PR por ahora, por decisión del usuario (2026-12-23). Si se corrigen todos los casos, valorar antes del PR un nombre
-  más general, como `fix/command-not-expanded`.
+- PR preparado el 2026-12-23 (título: «fix(session): a slash command sent with a picture is carried out»). El usuario
+  acepta publicarlo con el PR 38 abierto, con su confirmación explícita. Los casos con texto delante van en
+  `fix/command-behind-text`.
+
+**`fix/command-behind-text`** — un comando llega como texto cuando el panel le pone algo delante. Ya pasa en el original.
+- Casos: la salida de `!` (`shellText`), una cita (`composePrompt`) y el primer mensaje al continuar un escenario
+  (`releasedRole`). Los dos primeros, reproducidos contra el CLI. Además, a mitad de un turno no esperaban al final.
+- Hecho: `PromptDelivery.part` separa el comando en el hub; lo antepuesto viaja en `context`, que en un comando iba vacío,
+  y `userMessage` lo escribe delante como bloque propio. Sin cambios en el protocolo del teléfono. También: títulos,
+  búsqueda, y `/btw` y `/fast` con una cita en el teléfono. Revisado por Neon y aprobado por el experto.
+- Suite: 1885 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1897 del webview.
+- Coste aceptado: al reabrir la conversación, la cita sobre un comando no se dibuja, y lo ejecutado con `!` justo antes no
+  aparece en la búsqueda.
+- Descartado: ponerlo detrás como argumento (un comando puede pasar `$ARGUMENTS` a la shell). Y `@doc.pdf /comando` no es
+  un fallo: `slash.ts` dice que un comando con algo escrito delante no es un comando.
+- **Riesgo**: choca con `fix/command-with-image` en `userMessage`, `serviceReplica`, sus tests y `turn-lifecycle.md`.
+  Resolución: en `userMessage`, imágenes, lo antepuesto y el comando, con un test que lo fije; en `serviceReplica`, buscar
+  primero el bloque del comando en cualquier posición y quitarle `[Image #N]`. Una imagen junto a algo antepuesto solo
+  funciona con las dos ramas unidas.
+- Falta: commit, unirla en `fork/test`, y probar en vivo los tres casos.
 
 **`fix/plan-command-with-image`** — comando con imagen mientras un plan espera respuesta.
 - `App.tsx:5670` trata lo escrito como respuesta al plan: con imágenes, dibuja la tarjeta y lo manda como mensaje aparte.
@@ -527,9 +534,20 @@ Marketplace la reemplazará si se acepta la actualización.
   repite con `--rerun-tasks --no-build-cache` (visto al rehacer `fork/test` el 2026-12-16).
   Nunca dos Gradle a la vez, ni en worktrees distintos: comparten el IDE extraído en `~/.gradle/caches`, y uno lo
   borra a medias mientras el otro lo usa. Aparecen fallos falsos (`JPEGImageWriter`, visto el 2026-12-23), y se
-  regenera solo al ejecutar uno único. Linux en WSL sí puede ir en paralelo: tiene su propia caché.
+  regenera solo al ejecutar uno único; si no, con el daemon inactivo, `./gradlew --stop` y repetir (2026-12-23). Linux en
+  WSL sí puede ir en paralelo: tiene su propia caché.
 - **Linux / WSL:** necesita JDK 21+, Node y pnpm instalados; ahí el script ejecuta `gradlew buildPlugin` sin
   rodeos. En WSL conviene clonar dentro del sistema de archivos de Linux, no en `/mnt/...` (mucho más lento).
+- **Entorno de Linux ya preparado** en WSL (Ubuntu 24.04), en `~/cwi-linux` (6,3 GB, sin `sudo`; no borrar: incluye el IDE
+  descargado): `jdk`, `node`, `pnpm/bin`, `gradle` (caché), `cli` (Claude Code 2.1.357) y `repo` (clon del fork). La suite
+  de Kotlin tarda unos 3 minutos. Con un script, no con `bash -lc`, que hereda el `PATH` de Windows:
+  ```
+  R=~/cwi-linux; export JAVA_HOME=$R/jdk GRADLE_USER_HOME=$R/gradle PATH=$R/jdk/bin:$R/node/bin:$R/pnpm/bin:/usr/bin:/bin
+  cd $R/repo && git fetch origin && git switch --detach origin/<rama>
+  bash ./gradlew test --continue --no-daemon -x installWebview -x buildWebview
+  ```
+  Para cambios sin commit: clonar `repo` en otra carpeta y aplicar ahí `git diff --binary`. Para ver qué envía el CLI sin
+  llevar credenciales a WSL, `ANTHROPIC_BASE_URL` apuntando a un servidor local que imite la API.
 
 ## Si el fork pasa a ser independiente
 
