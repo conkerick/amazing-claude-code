@@ -206,6 +206,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 21 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
 | 22 | `fix/command-behind-text` | Validada, en espera de que se integre el PR 39, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 23 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
+| 24 | `feat/turn-spend` | Hecha y subida, falta probarla en vivo y consultar al mantenedor: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s» |
 
 ### Contexto para retomar
 
@@ -489,6 +490,32 @@ pasa en el original.
 - Visto por Neon leyendo el código, no reproducido. Ya pasa en el original.
 - Va aparte de `fix/command-with-image`: es el orden entre el plan y la cola, no cómo se escribe el mensaje al CLI.
 
+**`feat/turn-spend`** — hecha y subida (`6ea1043`): «Trabajó 17m 18s · 893.6k in / 4.0k out / ~$0.33» al cerrar cada turno.
+- El coste es la estimación del CLI; el plugin no tiene tabla de precios. La entrada incluye la caché. Con un modelo sin
+  precio conocido (los custom) salen solo los tokens.
+- Cómo: `modelUsage` es un acumulado de la conversación, así que cada fila es lo que creció (`feed/turnSpend.ts`,
+  `countSpend` en `build.ts`). El IDE avisa de cada proceso nuevo con `processStarted`, porque el acumulado vuelve a
+  empezar ahí. Si la cuenta se perdió (rewind, turno sin resultado, hueco en la restauración), no se inventa. Nota en
+  `turn-spend.md`.
+- Límite aceptado: el primer turno tras reanudar una conversación suele mostrar solo los tokens del hilo principal, sin
+  precio. Las conversaciones abiertas del historial no muestran la fila.
+- Revisada por Neon y aprobada por el experto. Suite en Windows: 1877 tests de Kotlin, los 34 fallos conocidos, y 1929
+  del webview. Sin probar en Linux.
+- **Riesgo**: con `fix/phone-running-turn` se mezcla sin conflictos, pero el resultado es incorrecto. `withRunningTurn`
+  (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
+  último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
+  test «says what was spent only when the work began with the turn it holds». Está solo en el merge `fd222e9` de
+  `fork/test`: ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, antes de cerrar el merge:
+  `git show --remerge-diff --format= --binary fd222e9 | git apply --index`. De las dos ramas, la que se publique después
+  la lleva en su PR.
+- Con `fix/queued-send-stdin-deadlock` tampoco hay conflicto de texto; `onProcessStarted` usa campos de la clase y no
+  variables de `start()` porque esa rama mueve la llamada a `adopt`.
+- Zip para probar: `0.13.79-fork.fd222e9` (suite de la combinación: 1962 tests de Kotlin, los 34 conocidos, y 1944 del
+  webview). Falta en vivo: turno normal y con subagentes en una conversación nueva, ida y vuelta a la terminal, rewind,
+  modelo custom y teléfono.
+- Antes del PR: un comentario del mantenedor en `resultOutcome` llama «ruido» a los tokens y el precio bajo cada turno.
+  Consultarle primero.
+
 ## Probar juntas las ramas pendientes
 
 `fork/test` es la rama para probar el plugin y el relay propio con todo lo pendiente a la vez: `main` más cada
@@ -502,6 +529,7 @@ git merge --no-edit fix/phone-running-turn
 git merge --no-edit fix/restore-tab-first-turn
 git merge --no-edit fix/command-with-image
 git merge --no-edit fix/command-behind-text
+git merge --no-commit feat/turn-spend   # sin conflictos, pero lleva una corrección a mano: ver su «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
 ```
