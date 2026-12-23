@@ -13,8 +13,8 @@ import kotlin.math.min
  * than finding out from the relay.
  *
  * A token bucket: [PER_SECOND] tokens a second, never more than [BURST] saved up. In any minute that
- * comes to at most `BURST + 60 * PER_SECOND` frames - 4880, comfortably under the relay's default -
- * whichever way the minute falls against the relay's own window. What does not fit waits in the queue
+ * comes to at most `BURST + 60 * PER_SECOND` frames - 5400, under the relay's default - whichever way
+ * the minute falls against the relay's own window. What does not fit waits in the queue
  * (see RemoteOutbox), which collapses into "ask again" if it waits too long, exactly as it does when
  * the network is down.
  */
@@ -66,7 +66,14 @@ internal class SendBudget(
     companion object {
         const val PER_SECOND = 80
 
-        const val BURST = 80
+        /**
+         * What a quiet line has saved up. A phone that opens a conversation is handed a catch-up of a few
+         * hundred frames (see ClaudeSessionHub.CatchUp), and with a saving of eighty the rest of it waited
+         * on the pace - four or five seconds of a conversation coming in, every time. Six hundred is that
+         * catch-up in one go after a quiet spell; a line that is never quiet still gets [PER_SECOND] and no
+         * more. Handed out [RelayLink.FLUSH_BATCH] at a time rather than all at once (see RelayLink.flush).
+         */
+        const val BURST = 600
 
         private const val NANOS_PER_SECOND = 1_000_000_000.0
     }
