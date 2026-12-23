@@ -172,7 +172,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 17 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
 | 18 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
 | 19 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
-| 20 | `fix/command-with-image` | En curso: un comando enviado con imágenes llega al agente como texto (hecho, falta la prueba en vivo); el mismo fallo tras un `!` o al continuar un escenario, sin empezar, va en el mismo PR |
+| 20 | `fix/command-with-image` | En curso: un comando enviado con imágenes llega al agente como texto (hecho y probado en vivo); el mismo fallo con texto delante del comando (`!`, escenario, archivo o cita), sin empezar, va en el mismo PR |
 | 21 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
 
 ### Contexto para retomar
@@ -408,18 +408,27 @@ existe.
   Revisado por Neon y aprobado por el experto. Suite en Windows: 1883 tests, los 34 fallos conocidos.
 - Descartado: imágenes delante en todos los mensajes. `PromptDelivery.sameMessage` depende del orden actual y un mensaje
   normal podría enviarse dos veces.
-- Falta probar en vivo: `/working-steps` con una captura, y que la miniatura siga al reiniciar el IDE.
-- **Falta, en esta rama y antes del PR** (misma causa: el plugin pega texto delante del comando). Encontrado por Neon, ya
-  pasa en el original:
+- Probado en vivo con `0.13.79-fork.6b65816` (2026-12-23, visto en el transcript): `/working-steps` con una imagen se
+  expandió, y el agente respondió con datos que solo están en el cuerpo del comando y describió la imagen. Falta
+  confirmar que la miniatura siga al reiniciar el IDE.
+- Un archivo que no es imagen no rompe el comando si va detrás: viaja como `@ruta` dentro del texto (160 de 160 en los
+  transcripts, y un PDF probado contra el CLI).
+- **Falta, en esta rama y antes del PR** (misma causa: hay texto delante del comando). Ya pasa en el original; los dos
+  primeros los encontró Neon:
   - tras ejecutar algo con `!`, su salida se antepone al mensaje siguiente (`shellText(runs)` en `App.tsx:5596`).
     Reproducido contra el CLI: pegada al texto, el comando no se expande; en un bloque propio delante, sí, y el modelo
     la recibe;
   - el primer mensaje al continuar un escenario en el chat lleva delante `AFTER_SCENARIO_HEAD`
-    (`ClaudeSessions.releasedRole`). Visto leyendo el código.
-- Enfoque: enviar lo que añade el plugin como bloque propio delante del comando. Cuidado: con el texto pegado,
+    (`ClaudeSessions.releasedRole`). Visto leyendo el código;
+  - un archivo puesto antes del comando (`@doc.pdf /comando ...`). Reproducido contra el CLI: no se expande;
+  - una cita: `composePrompt` (`feed/tokens.ts`) la pone siempre delante del texto. Visto leyendo el código; la prueba
+    contra el CLI se cortó sin respuesta.
+- Enfoque: enviar lo que añade el plugin como bloque propio delante del comando. El archivo antes del comando lo escribe
+  así la persona: decidir si se trata igual. Cuidado: con el texto pegado,
   `PromptDelivery.isCommand` da `false` y el comando no espera al final del turno; y ese bloque quedaría en el registro
   `isMeta`, que la búsqueda ignora (`TranscriptText`): lo ejecutado con `!` dejaría de encontrarse ahí.
-- Sin PR por ahora, por decisión del usuario (2026-12-23). Se prueba con el zip de `fork/test`.
+- Sin PR por ahora, por decisión del usuario (2026-12-23). Si se corrigen todos los casos, valorar antes del PR un nombre
+  más general, como `fix/command-not-expanded`.
 
 **`fix/plan-command-with-image`** — comando con imagen mientras un plan espera respuesta.
 - `App.tsx:5670` trata lo escrito como respuesta al plan: con imágenes, dibuja la tarjeta y lo manda como mensaje aparte.
