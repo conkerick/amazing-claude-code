@@ -3,6 +3,11 @@ package io.github.crmapache.amazingclaudecode.claude
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import io.github.crmapache.amazingclaudecode.claude.accounts.AccountsState
 import io.github.crmapache.amazingclaudecode.claude.accounts.ClaudeAccounts
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * A conversation's settings answer two different questions, and they are allowed to disagree: what THIS
@@ -319,6 +324,22 @@ class ClaudeSessionsTest : BasePlatformTestCase() {
         assertNotSame(moving, sessions.conversation("main"))
         moving.heard(line)
         assertEquals(listOf("closed", "main"), heard)
+    }
+
+    // The CLI expands a command only when its text is the last block, so what stood ahead of it stays ahead;
+    // the editor's note on an ordinary message goes after the person's words.
+    fun testWhatStoodAheadOfACommandGoesBeforeIt() {
+        val sessions = sessions()
+        sessions.setEffort("main", "low", remember = false)
+        val session = sessions.conversation("main")!!
+        val texts = { text: String, context: String ->
+            Json.parseToJsonElement(session.userMessage(text, emptyList(), context, uuid = null))
+                .jsonObject["message"]!!.jsonObject["content"]!!.jsonArray
+                .map { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }
+        }
+
+        assertEquals(listOf("> one", "/fix it"), texts("/fix it", "> one"))
+        assertEquals(listOf("fix it", "note"), texts("fix it", "note"))
     }
 
     /**

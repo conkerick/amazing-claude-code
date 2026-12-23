@@ -5,8 +5,10 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import io.github.crmapache.amazingclaudecode.claude.accounts.AccountsState
 import io.github.crmapache.amazingclaudecode.remote.RemoteLimits
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /**
  * Two clients watching one project.
@@ -639,6 +641,31 @@ class SessionFanOutTest : BasePlatformTestCase() {
         assertFalse(hub.queuePrompt("closed-on-the-way", "queued-late", "late words", remote = true))
         assertFalse(hub.prompt("closed-on-the-way", "Which fruit?\nApple", intoOpenTab = true))
         assertFalse(hub.tabs.contains("closed-on-the-way"))
+    }
+
+    /**
+     * A command written under a quote waits for the turn like any other: the quote the panel puts ahead of it is
+     * taken off first. Sent into the running turn it would reach the agent as bare text.
+     */
+    fun testACommandUnderAQuoteWaitsForTheTurn() {
+        val hub = hub()
+        val desk = Recorder("desk-quoted")
+        hub.register(desk)
+        try {
+            hub.openSession("quoted", parentId = null, title = "", quote = "")
+            status(hub, "quoted", SessionSnapshot.STATUS_RUNNING)
+
+            val echo = buildJsonObject { putJsonArray("quotes") { add("the totals") } }
+            assertTrue(hub.prompt("quoted", "> the totals\n/fix it", echo = echo))
+            assertTrue(hub.queuePrompt("quoted", "queued-quoted", "> the totals\n/deploy", echo = echo))
+
+            assertTrue(desk.received.any { it.contains("\"type\":\"queue\"") && it.contains("\"text\":\"/fix it\"") })
+            assertTrue(desk.received.any { it.contains("\"type\":\"queue\"") && it.contains("\"text\":\"/deploy\"") })
+            assertFalse(desk.received.any { it.contains("\"type\":\"promptEcho\"") && it.contains("\"sessionId\":\"quoted\"") })
+        } finally {
+            hub.detach(desk.id)
+            hub.closeSession("quoted")
+        }
     }
 
     /**

@@ -300,6 +300,20 @@ class ClaudeHistoryTest {
         assertEquals(2, scan.messages)
     }
 
+    // Sent under a quote or after a "!" command, a built-in command is written down behind that, in a block of
+    // its own - and what stood ahead of it is no name for a conversation.
+    @Test
+    fun `a command behind something else is still a command`() {
+        val command = """{"type":"text","text":"<command-name>/compact</command-name>\n<command-args></command-args>"}"""
+        for (ahead in listOf("> the totals", "<bash-input>ls</bash-input>")) {
+            val line = """{"type":"user","message":{"role":"user","content":[{"type":"text","text":"$ahead"},$command]}}"""
+            val words = """{"type":"user","message":{"role":"user","content":"bring the sandbox up"}}"""
+
+            assertEquals("/compact", ClaudeHistory.scan(sequenceOf(line)).title)
+            assertEquals("bring the sandbox up", ClaudeHistory.scan(sequenceOf(line, words)).title)
+        }
+    }
+
     // A card holds as many messages as the person wrote - not as many entries as the file happens to
     // have. The transcript records every tool result and every command's wrapping as the person's
     // messages: counting by those parted ways with what was on screen tenfold.

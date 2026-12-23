@@ -9,6 +9,7 @@ import java.nio.file.Files
 import java.nio.file.StandardOpenOption
 import java.text.Normalizer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
@@ -1185,9 +1186,20 @@ internal object ClaudeHistory {
      * None of them will do as a title literally: null means a real message from the person, not an
      * internal one; "" means internal, with nothing to show; a non-empty string is the command itself,
      * the one meaningful thing the wrapping holds.
+     *
+     * The wrapping is a bare string, or - for a built-in command sent with something ahead of it (see
+     * PromptDelivery.part) - a block of its own behind that.
      */
     internal fun serviceReplica(payload: JsonObject): String? {
-        val content = payload["message"]?.jsonObject?.get("content") as? JsonPrimitive ?: return null
+        val blocks = payload["message"]?.jsonObject?.get("content")
+        if (blocks is JsonArray) {
+            return blocks
+                .mapNotNull { ((it as? JsonObject)?.get("text") as? JsonPrimitive)?.contentOrNull }
+                .firstOrNull(::isCommandWrapping)
+                ?.let(::commandTitle)
+        }
+
+        val content = blocks as? JsonPrimitive ?: return null
         if (!content.isString) return null
         val text = content.content.trim()
 
@@ -1196,10 +1208,16 @@ internal object ClaudeHistory {
             // the name first, skills and plugins the caption. The parsing used to expect only the first
             // order, and a conversation started by a skill was listed as a raw
             // "<command-message>task</command-message>".
-            text.startsWith("<command-name>") || text.startsWith("<command-message>") -> commandTitle(text)
+            isCommandWrapping(text) -> commandTitle(text)
             text.startsWith("<local-command-") || text.startsWith("<task-notification>") -> ""
             else -> null
         }
+    }
+
+    /** What the CLI writes a slash command down as. */
+    internal fun isCommandWrapping(text: String): Boolean {
+        val start = text.trimStart()
+        return start.startsWith("<command-name>") || start.startsWith("<command-message>")
     }
 
     /**

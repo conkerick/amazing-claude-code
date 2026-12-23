@@ -2121,14 +2121,25 @@ internal class ClaudeSession(
      * (PromptDelivery.match), and the name the model is asked for reads [text] alone. As a block of its own,
      * wrapped the way the CLI wraps its own notes to the model, each of them leaves it out by itself, and the
      * feed draws it as a line under the message rather than as something said (see feed/editorContext.ts).
+     *
+     * With a slash command [context] is what the panel put ahead of it (see PromptDelivery.part), and it goes
+     * before the text: the CLI expands a command only when its text is the last block of the message.
      */
-    private fun userMessage(text: String, images: List<ImageAttachment>, context: String?, uuid: String?): String = buildJsonObject {
+    internal fun userMessage(text: String, images: List<ImageAttachment>, context: String?, uuid: String?): String = buildJsonObject {
+        val command = PromptDelivery.isCommand(text)
+
         put("type", "user")
         // The CLI files the message under this name rather than one of its own (see [sendPrompt]).
         uuid?.let { put("uuid", it) }
         putJsonObject("message") {
             put("role", "user")
             putJsonArray("content") {
+                if (command && context != null) {
+                    addJsonObject {
+                        put("type", "text")
+                        put("text", context)
+                    }
+                }
                 addJsonObject {
                     put("type", "text")
                     put("text", text)
@@ -2145,7 +2156,7 @@ internal class ClaudeSession(
                         }
                     }
                 }
-                if (context != null) {
+                if (!command && context != null) {
                     addJsonObject {
                         put("type", "text")
                         put("text", context)

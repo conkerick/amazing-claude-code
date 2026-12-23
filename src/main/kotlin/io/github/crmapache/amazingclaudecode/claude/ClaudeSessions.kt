@@ -184,7 +184,7 @@ internal class ClaudeSessions(
         sessionId: String,
         text: String,
         images: List<ImageAttachment> = emptyList(),
-        /** What the editor showed, for the agent alone - see ClaudeSession.userMessage. */
+        /** What the editor showed, or what stood ahead of a command - for the agent alone, see ClaudeSession.userMessage. */
         context: String? = null,
         /** The name the message goes in under - see ClaudeSession.sendPrompt. */
         uuid: String? = null,
@@ -196,11 +196,15 @@ internal class ClaudeSessions(
         // And a restart it was asked for and has not made either - so that what is said below goes into
         // a process holding the servers as they stand now (see [applyPendingRestart]).
         applyPendingRestart(sessionId)
-        session(sessionId).sendPrompt(releasedRole(sessionId, text), images, context, uuid)
+
+        val session = session(sessionId)
+        val (said, beside) = releasedRole(sessionId)?.let { PromptDelivery.framed(it, text, context) } ?: (text to context)
+        session.sendPrompt(said, images, beside, uuid)
     }
 
     /**
-     * The first message into a tab continuing a run's main thread, with the role lifted above it.
+     * What goes ahead of the first message into a tab continuing a run's main thread: the role, lifted. Null
+     * for every other message.
      *
      * The system prompt alone does not do it, and that was measured rather than assumed: with
      * ClaudeLaunch.AFTER_SCENARIO_HEAD in the launch and nothing else, the agent refused the same
@@ -217,8 +221,8 @@ internal class ClaudeSessions(
      * get. What the panel shows is their own message, because the echo has already gone out by now (see
      * ClaudeSessionHub.prompt) - the frame belongs to the agent, not to the screen.
      */
-    private fun releasedRole(sessionId: String, text: String): String {
-        if (!roleStillHeld.remove(sessionId)) return text
+    private fun releasedRole(sessionId: String): String? {
+        if (!roleStillHeld.remove(sessionId)) return null
 
         /*
          * And the conversation goes back into the history with it. It was left out of that list as a
@@ -230,7 +234,7 @@ internal class ClaudeSessions(
          */
         sessions[sessionId]?.conversationId?.let { ScenarioConversations(workingDirectory).release(it) }
 
-        return "${ClaudeLaunch.AFTER_SCENARIO_HEAD}\n\n$text"
+        return ClaudeLaunch.AFTER_SCENARIO_HEAD
     }
 
     /**

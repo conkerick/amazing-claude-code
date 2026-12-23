@@ -61,7 +61,7 @@ import { initialPanelState, reducePanel, type PanelState } from '../feed/build'
 import { tabHolding } from '../feed/resume'
 import { PIN_LIMIT, togglePin } from '../feed/pins'
 import type { FeedItem, TaskItem, UserItem } from '../feed/types'
-import { clipboardMessage } from '../feed/tokens'
+import { clipboardMessage, tokensText } from '../feed/tokens'
 import { forkPointAfter, forkTakesCode, lastSeenUuid, type RewindChoice } from '../feed/rewind'
 import { usageOf, type UsageFacts } from '../feed/usage'
 import { agentsWaiting } from '../feed/streamStatus'
@@ -2937,8 +2937,10 @@ export const App = () => {
             dictates={inventories[screen.agentId]?.voice}
             onSend={(prompt: OutgoingPrompt) => {
               // Fast mode is the conversation's switch rather than a message: the CLI's own `/fast` refuses
-              // under a stream (see fastCommand).
-              const fast = fastCommand(prompt.text)
+              // under a stream (see fastCommand). Asked of the field alone: a quote travels ahead of the text and
+              // makes a command no less of one.
+              const said = tokensText(prompt.tokens).trim()
+              const fast = fastCommand(said)
               if (fast !== null) {
                 command(screen.agentId, screen.projectKey, {
                   type: 'setFastMode',
@@ -2950,7 +2952,7 @@ export const App = () => {
 
               // A side question goes beside the work, the panel's way, and never as a message: the agent
               // would only answer "/btw isn't available in this environment" (see feed/side).
-              const aside = asideQuestion(prompt.text)
+              const aside = asideQuestion(said)
               if (aside !== null) {
                 const key = chatKey(screen.agentId, screen.projectKey, screen.sessionId)
                 if (aside) askAside(screen.agentId, screen.projectKey, screen.sessionId, aside)
@@ -3004,7 +3006,8 @@ export const App = () => {
             onAsideClose={() => sideStep(chatKey(screen.agentId, screen.projectKey, screen.sessionId), { kind: 'hide' })}
             onQueue={(prompt: OutgoingPrompt) => {
               // Not a message either way - queued, it would wait for the turn only to be refused by the CLI.
-              const fast = fastCommand(prompt.text)
+              const said = tokensText(prompt.tokens).trim()
+              const fast = fastCommand(said)
               if (fast !== null) {
                 command(screen.agentId, screen.projectKey, {
                   type: 'setFastMode',
@@ -3014,7 +3017,7 @@ export const App = () => {
                 return
               }
 
-              const aside = asideQuestion(prompt.text)
+              const aside = asideQuestion(said)
               if (aside !== null) {
                 // Queue is not offered for one (see Composer), but the send key may still bring it here.
                 if (aside) askAside(screen.agentId, screen.projectKey, screen.sessionId, aside)

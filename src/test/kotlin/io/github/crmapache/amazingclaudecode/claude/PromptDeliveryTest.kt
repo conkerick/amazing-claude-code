@@ -32,6 +32,78 @@ class PromptDeliveryTest {
         assertTrue(arrived(lines, "fix the tests"))
     }
 
+    private val shell = "<bash-input>git status</bash-input>\n<bash-stdout>clean\n/not a command</bash-stdout>"
+
+    // The CLI expands a command only as the last block of the message, so what the panel put ahead of it has
+    // to be told from it: the output of "!" commands, the quotes, and both at once.
+    @Test
+    fun `a command is taken out from behind what the panel put ahead of it`() {
+        assertEquals(PromptDelivery.Parted(shell, "/fix it"), PromptDelivery.part("$shell\n\n/fix it", emptyList()))
+        assertEquals(
+            PromptDelivery.Parted("> one\n> two\nlines", "/fix it"),
+            PromptDelivery.part("> one\n> two\nlines\n/fix it", listOf("one", "two\nlines")),
+        )
+        assertEquals(
+            PromptDelivery.Parted("$shell\n\n> one", "/fix it"),
+            PromptDelivery.part("$shell\n\n> one\n/fix it", listOf("one")),
+        )
+        assertEquals(PromptDelivery.Parted(null, "/fix it"), PromptDelivery.part("/fix it", emptyList()))
+    }
+
+    // An ordinary message keeps what stands ahead of it, and so does a slash the person wrote something before.
+    @Test
+    fun `a message that is not a command stays as it was`() {
+        val messages = listOf(
+            "$shell\n\nwhat is wrong here" to emptyList(),
+            "> one\nwhat is wrong here" to listOf("one"),
+            "> typed by hand\n/fix it" to emptyList(),
+            "@doc.pdf /fix it" to emptyList(),
+            "<bash-input>ls</bash-input> /fix it" to emptyList(),
+            "> one\n<bash-input>ls</bash-input> /fix it" to listOf("one"),
+        )
+
+        for ((text, quotes) in messages) {
+            assertEquals(PromptDelivery.Parted(null, text), PromptDelivery.part(text, quotes))
+        }
+    }
+
+    // The same tags inside a quote or an argument are words like any other, and a long output is only long.
+    @Test
+    fun `only the output at the start is taken off`() {
+        assertEquals(
+            PromptDelivery.Parted("$shell\n\n> see <bash-input>ls</bash-input>", "/fix <bash-stdout>ok</bash-stdout>"),
+            PromptDelivery.part(
+                "$shell\n\n> see <bash-input>ls</bash-input>\n/fix <bash-stdout>ok</bash-stdout>",
+                listOf("see <bash-input>ls</bash-input>"),
+            ),
+        )
+
+        val runs = List(200) { "<bash-input>cat log</bash-input>\n<bash-stdout>${"line\n".repeat(2_000)}</bash-stdout>" }
+        assertEquals("/fix it", PromptDelivery.part(runs.joinToString("\n\n") + "\n\n/fix it", emptyList()).text)
+    }
+
+    // The frame a finished scenario's tab opens with: glued to words, and never to a command.
+    @Test
+    fun `the scenario's frame leaves a command a command`() {
+        assertEquals("frame\n\nfix it" to "note", PromptDelivery.framed("frame", "fix it", "note"))
+        assertEquals("/fix it" to "frame", PromptDelivery.framed("frame", "/fix it", null))
+        assertEquals("/fix it" to "frame\n\n> one", PromptDelivery.framed("frame", "/fix it", "> one"))
+    }
+
+    // A command's block goes before its text, so run together they read the other way round from a message
+    // with the editor's note. Not found, the command would count as carried out.
+    @Test
+    fun `an absorbed command is found behind what stood ahead of it`() {
+        val lines = sequenceOf(
+            """{"type":"attachment","attachment":{"type":"queued_command","prompt":[{"type":"text","text":"> one\n/fix it"}],"commandMode":"prompt"},"timestamp":"${at(1)}"}""",
+        )
+
+        assertEquals(
+            mapOf(0 to PromptDelivery.Landing.ABSORBED),
+            PromptDelivery.match(lines, listOf(PromptDelivery.Sent("/fix it", sentAt, context = "> one"))),
+        )
+    }
+
     // The mid-turn message went to the running turn: it has a record of its own, and its shape is what
     // the verdict turns on - the agent saw ordinary text, while a command in that shape did nothing.
     @Test
