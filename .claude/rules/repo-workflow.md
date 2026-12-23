@@ -160,7 +160,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 11 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
 | 12 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
 | 13 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
-| 14 | `fix/tests-on-windows` | Sin empezar: 32 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
+| 14 | `fix/tests-on-windows` | Sin empezar: 34 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
 | 15 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
 | 16 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
 | 17 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
@@ -297,11 +297,13 @@ Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
   y repite trabajo que la persona acaba de parar), sino guardarlo como «envío no confirmado» que se recupera a mano,
   con sus imágenes y su contexto. Depende de `fix/queued-send-stdin-deadlock` (toca `ClaudeSession.write`).
 
-**`fix/tests-on-windows`** — 32 tests fallan en Windows por cómo están escritos; no son fallos del plugin.
+**`fix/tests-on-windows`** — 34 tests fallan en Windows por cómo están escritos; no son fallos del plugin.
 - `AccountStoreTest` (12) y `OpenInEditorTest` (1): rutas de macOS (`/tmp/...`, `/Users/me`) que en Windows son
   relativas. `TranscriptTokensTest` (2): la clave del proyecto se calcula con `\`; el plugin usa `/`, como el IDE.
 - `UndiffedEditsTest` (11): JSON montado a mano con la ruta de Windows sin escapar (`answerLine`, `resultLine`).
 - `CarryOnFlowTest` (2): el CLI falso es un script `/bin/sh`; puede pasar a un proceso Java como `FakeAgentProcess`.
+- `WorkTreeSnapshotsTest` (2, desde 0.13.78): el git falso (`git-gate`, en `overlappingScans`) también es un script
+  `/bin/sh`; Windows no lo ejecuta (error 193) y el test acaba en «no repository lookup».
 - `ProbeLeftoversTest` (2): enlaces simbólicos sin privilegio. `QueueStoreTest` (1): `setWritable(false)` sobre una
   carpeta, que Windows ignora. Saltarlos en Windows o simular el fallo de otro modo.
 - `UsageFeaturesTest` (1): busca `"\n\n"` en `SideMenu.tsx`, y con el checkout en CRLF (`core.autocrlf=true`)
