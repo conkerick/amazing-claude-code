@@ -63,7 +63,7 @@ el árbol de trabajo ni mueve ramas.
    0 si el merge sería limpio y con 1 si no, listando los archivos en conflicto.
    ```
    sim() { git merge-tree --write-tree --name-only --no-messages "$1" "$2" >/dev/null && echo "ok  $1 + $2" || echo "CONFLICTO  $1 + $2"; }
-   ramas="fix/phone-answer-closed-tab fix/relay-rate-limit ..."   # PR abierto, ramas de la cola que existen y la actual
+   ramas="fix/relay-rate-limit fix/remote-turn-state ..."   # PR abierto, ramas de la cola que existen y la actual
    for b in $ramas; do sim upstream/main "$b"; done                                   # cada una sobre el original
    for a in $ramas; do for b in $ramas; do [[ $a < $b ]] && sim "$a" "$b"; done; done  # cada par
    sim fork/test HEAD                                                                # la actual con todo lo pendiente
@@ -147,11 +147,9 @@ Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| — | `fix/phone-answer-closed-tab` | PR #32 abierto |
-| — | `fix/model-menu-versions` | PR #35 abierto, como excepción a «Un PR abierto a la vez» |
 | 1 | `fix/queued-send-stdin-deadlock` | Validada, en espera del PR: un mensaje largo de la cola nunca llega al CLI en Windows, y Stop y Force stop no lo paran |
 | 2 | `fix/relay-rate-limit` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 3 | `fix/remote-turn-state` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 3 | `fix/remote-turn-state` | Validada, con un conflicto con el original por resolver antes del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
 | 4 | `fix/revived-question-answered` | Sin empezar: una pregunta revivida tras reiniciar el IDE no se cierra en el teléfono |
 | 5 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 6 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
@@ -165,6 +163,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 14 | `fix/tests-on-windows` | Sin empezar: 32 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
 | 15 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
 | 16 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
+| 17 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
 
 ### Contexto para retomar
 
@@ -187,8 +186,13 @@ cuando la rama se integra o se descarta, su entrada se borra: el historial queda
   tiempo del transcript, 2026-12-16). Stop en un turno abierto desde la cola no se probó a mano.
 - Al día con 0.13.75 (merge `668b1d1`; suite completa: 1853 tests, los 32 fallos conocidos). Título y descripción
   del PR preparados el 2026-12-16 (título: «fix(session): a long queued message no longer hangs a tab on
-  Windows»); se publica con la aprobación del paso 4, quizá como excepción a «Un PR abierto a la vez». Sin
-  conflictos con las demás ramas (simulado el 2026-12-16).
+  Windows»); se publica con la aprobación del paso 4. Sin conflictos con el original (0.13.79) ni con las demás
+  ramas (simulado el 2026-12-23).
+- Por revisar antes del PR, aunque el merge salga limpio: `da2984f` (0.13.79) cambia el envío desde la cola en
+  `ClaudeSessionHub.kt`. `sayNext` guarda la fila en `handingOff` hasta que `deliverPrompt` la entrega, y un cierre
+  de pestaña en ese hueco se la lleva. En esta rama `sayNext` corre en el hilo de `Reading` y la escritura a un
+  proceso retirado se descarta sin error: comprobar que un cierre entre la entrega y la escritura no pierde el
+  mensaje.
 
 **`fix/relay-rate-limit`** — validada: probada en vivo (relay en la Pi y zip `0.13.73-fork.e2405e0`) y aprobada
 por el usuario (2026-12-16); en espera del PR.
@@ -209,8 +213,11 @@ agente trabajando.
 - Probada en vivo con `0.13.73-fork.2b3dd3c`: funciona. El fallo visto al volver a una conversación era el
   teléfono con el JavaScript anterior en memoria. Con `6234905`, probada con `0.13.73-fork.e2405e0` y aprobada
   por el usuario (2026-12-16): validada, en espera del PR.
-- Riesgo: el PR #32 también cambia `attach`: conflicto confirmado en `ClaudeSessionHub.kt` (simulado el
-  2026-12-16). En `fork/test` ya está resuelto; se vuelve a resolver al publicarla, sobre lo integrado del #32.
+- Por revisar antes del PR: choca con el original (0.13.79) en `attach` de `ClaudeSessionHub.kt`, por el PR #32 ya
+  integrado (simulado el 2026-12-23). El original toma el diario bajo `queueGate` y se salta la pestaña cerrada
+  mientras tanto (`closedMeanwhile`); esta rama lee `seen`, snapshot, cola y `lastSeq` en un solo corte bajo
+  `lock(sessionId)`. Hacen falta las dos cosas: primero el diario bajo `queueGate` y después el corte. En
+  `fork/test` se resuelve así para probar.
 
 **`fix/feedback-report-fields`** — el informe de depuración lee mal dos mensajes del IDE.
 - `FeedbackReport.panelShape` (`feedback/FeedbackReport.kt`) espera `echo` y `payload.text("status")`, pero el
@@ -220,15 +227,16 @@ agente trabajando.
 **`fix/revived-question-answered`** — una pregunta respondida sigue «esperando» en el teléfono, y cada
 respuesta extra le llega al agente como mensaje nuevo.
 - Causa: tras reiniciar el IDE, la pregunta en la que acabó el reinicio revive como tarjeta (`revivedAsk`,
-  `webview/src/feed/build.ts:989`). Sin proceso que la espere, `SessionPermissions.answerAsk` (`:313`) la
+  `webview/src/feed/build.ts:989`). Sin proceso que la espere, `SessionPermissions.answerAsk` (`:322`) la
   manda como mensaje, pero no la recuerda (`remember`) ni avisa `askResolved`: el teléfono no se entera y
   una segunda respuesta vuelve a enviarse. Visto en `idea.log`: dos `No question waiting for an answer`
   con el mismo id.
 - Enfoque propuesto: en esa rama de `answerAsk`, si el mensaje se entregó, `remember` + `askResolved
-  "answered"`. Requiere saber si `hub.prompt(..., intoOpenTab = true)` entregó (pestaña cerrada → no marcar).
+  "answered"`. Desde 0.13.79 `hub.prompt(..., intoOpenTab = true)` ya devuelve si se entregó, y con la pestaña
+  cerrada el texto vuelve al teléfono (`onTabClosed`): solo falta el caso entregado.
 - No tocar: que `revivedAsk` reviva aunque la conversación siguiera tras el reinicio es decisión del
   mantenedor.
-- Riesgo: el PR #32 cambia esa misma línea de `answerAsk` (`intoOpenTab`).
+- Siguiente iteración: crear la rama desde `upstream/main`, que ya trae el PR #32 y `da2984f`.
 
 **`fix/phone-paused-time`** — el tiempo trabajado del teléfono incluye las esperas por decisiones.
 - Causa: el panel descuenta las esperas por permiso, pregunta o plan con `attentionStarted`/`attentionEnded`
@@ -329,18 +337,11 @@ Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
   `scenarios.when.todayAt` y `useLocale()`. Sin «ayer». Comprobar que el id no se corte con el panel estrecho.
 - Independiente de las demás ramas.
 
-**`fix/model-menu-versions`** — validada (`942b3cc`): probada en vivo con `0.13.77-fork.c64418c` y
-aprobada por el usuario; PR #35 publicado el 2026-12-21.
-- Causa: `modelOptions` (`webview/src/catalog.ts`) cambia la descripción del CLI por la traducción propia, y los 10
-  diccionarios llevaban la versión escrita («Opus 5 · …»). La barra lee `resolved`, que sí es el modelo real.
-- Hecho: los diccionarios guardan solo la frase y `generationOf` antepone la versión sacada de `resolved`; si no se
-  lee con seguridad (proxy, Bedrock, Vertex, sin catálogo) no se muestra ninguna. «Por defecto» se describe como el
-  modelo predeterminado de Claude Code. Un test impide volver a escribir versiones. Nota en `models.md`.
-- Descartado: mostrar la descripción del CLI (llega en inglés y con precios).
-- Visto y fuera de esta rama: `modelOptions` marca los modelos no disponibles con `tag`, pero no con `disabled`, así
-  que se pueden elegir.
-- Afecta a los 10 idiomas y no depende del sistema operativo (comprobado el 2026-12-21): el PR no menciona ninguno.
-- Independiente de las demás ramas y sin conflictos con ellas (simulado el 2026-12-21).
+**`fix/model-menu-unavailable`** — el menú de modelos deja elegir uno que no está disponible.
+- `modelOptions` (`webview/src/catalog.ts:94`) le pone `tag` a un modelo con `disabled`, pero no `disabled`, que es
+  lo que miran `Menu.tsx`, `NewSession.tsx` y `RunSheet.tsx`. `modeMenuOptions` sí lo hace con los modos, y su
+  comentario da por hecho que los modelos también. Visto en 0.13.77; sigue igual en 0.13.79.
+- Independiente de las demás ramas.
 
 ## Probar juntas las ramas pendientes
 
@@ -349,9 +350,10 @@ rama `fix/...` de la cola y del PR abierto. Es desechable: no se hace PR desde e
 
 ```
 git switch -C fork/test main        # la rehace desde cero cada vez
-git merge --no-edit fix/phone-answer-closed-tab   # una rama por merge: un octopus no admite conflictos
+git merge --no-edit fix/queued-send-stdin-deadlock   # una rama por merge: un octopus no admite conflictos
 git merge --no-edit fix/relay-rate-limit
 git merge --no-edit fix/remote-turn-state
+git merge --no-edit fix/restore-tab-first-turn
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
 ```
