@@ -104,7 +104,11 @@ el árbol de trabajo ni mueve ramas.
      running IDE»); si es independiente de otro PR abierto, decirlo;
    - commits **sin** `Co-Authored-By` (ver «Mensajes de commit») y la descripción del PR terminada en
      `🤖 Generated with [Claude Code](https://claude.com/claude-code)`;
-   - las notas de `.claude/rules/` de la función tocada se actualizan en el mismo PR (regla del proyecto).
+   - las notas de `.claude/rules/` de la función tocada se actualizan en el mismo PR (regla del proyecto);
+   - **no se afirma que un fallo es solo de un sistema** (título, descripción o notas) sin haberlo probado al menos en
+     Windows y en Linux, con el código original y el corregido. Haberlo visto en uno no basta: se dice dónde se vio, y
+     lo no probado (p. ej. macOS) se presenta como deducción. Pasó con `fix/queued-send-stdin-deadlock`: el título
+     decía «on Windows» y Linux se bloqueaba igual con mensajes mayores.
 6. Abrirlo contra el original:
    ```
    gh pr create --repo crmapache/amazing-claude-code --base main --head conkerick:fix/algo
@@ -147,9 +151,9 @@ Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| 1 | `fix/queued-send-stdin-deadlock` | Corregida tras la revisión de Neon, por probar en vivo antes del PR: un mensaje largo de la cola nunca llega al CLI en Windows, y Stop y Force stop no lo paran |
+| 1 | `fix/queued-send-stdin-deadlock` | Validada, siguiente PR: un mensaje de la cola mayor que la tubería (4 KB en Windows, 64 KB en Linux) puede no llegar nunca al CLI, y Stop y Force stop no lo paran |
 | 2 | `fix/relay-rate-limit` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 3 | `fix/remote-turn-state` | Corregida tras la revisión de Neon, por probar en vivo antes del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 3 | `fix/remote-turn-state` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
 | 4 | `fix/revived-question-answered` | Sin empezar: una pregunta revivida tras reiniciar el IDE no se cierra en el teléfono |
 | 5 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 6 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
@@ -164,6 +168,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 15 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
 | 16 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
 | 17 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
+| 18 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
 
 ### Contexto para retomar
 
@@ -171,7 +176,7 @@ Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos 
 de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
 
-**`fix/queued-send-stdin-deadlock`** — corregida de nuevo el 2026-12-23 (`dcb8f5d`); falta probarla en vivo antes del PR.
+**`fix/queued-send-stdin-deadlock`** — validada (`dcb8f5d`): probada en vivo el 2026-12-23; siguiente PR.
 - Causa: el mensaje de la cola se escribía en stdin desde el hilo que lee el stdout del CLI (`result` → `endTurn` →
   `runQueued` → `write`). Con más de ~4 KB (la tubería del JDK en Windows) ninguno de los dos avanzaba; Stop
   esperaba esa escritura en el único hilo de mensajes del panel (`WebviewHost.inbox`) y Force stop, detrás de Stop.
@@ -184,19 +189,24 @@ cuando la rama se integra o se descarta, su entrada se borra: el historial queda
 - Probada con `0.13.73-fork.e2405e0` (uso normal, sin incidencias) y con `0.13.75-fork.134bcda`: un mensaje de
   4,6 KB puesto en cola durante un turno de 14 llamadas llegó al CLI 0,7 s después de acabar el turno (marcas de
   tiempo del transcript, 2026-12-16). Stop en un turno abierto desde la cola no se probó a mano.
-- Al día con 0.13.79 (merge `0c0736c`). Título y descripción del PR preparados el 2026-12-16 (título: «fix(session): a
-  long queued message no longer hangs a tab on Windows»): hay que añadir lo de `dcb8f5d`. Se publica con la aprobación
-  del paso 4.
+- Al día con 0.13.79 (merge `0c0736c`). Título del PR: «fix(session): a long queued message no longer hangs the tab»,
+  sin «on Windows». Borrador completo en `build/pr-queued-send-stdin-deadlock.md` (local, sin versionar). Se publica con
+  la aprobación del paso 4.
 - Corregido en `dcb8f5d`, casi todo regresiones de la propia rama: un mensaje que se va con un proceso que retiró el
   panel (reinicio por MCP o capas de ajustes, suspensión, cambio de cuenta) se avisa una vez y libera la pestaña
   (`Written`, `setAside`, `restarting`); la pausa de un escenario vuelve a parar los ayudantes de una tarjeta sin turno
   abierto (`whenIdle`); un Stop no alcanza al turno siguiente; un proceso nuevo no nace ocupado. También un doble
   arranque durante el reinicio que ya estaba en el original. Aprobado por el experto.
 - Suite completa: 1890 tests; 0 fallos en Linux y los 34 conocidos en Windows.
+- No es solo de Windows (medido el 2026-12-23 con el mismo test sobre el original y la rama): el original se bloquea en
+  Windows desde 5 KB, el menor tamaño probado, y en Linux con 100 KB de texto o una imagen de 150 KB, pero no con 40 KB.
+  Con la rama pasan todos en los dos sistemas. macOS, sin probar.
 - Descartado: reenviar solo el mensaje perdido (puede ejecutarse dos veces o después de un Force stop); recuperarlo es
   de `fix/queued-message-recovery`. Dos mensajes perdidos a la vez avisan dos veces, como en el original.
-- Falta probar en vivo: el mensaje largo de la cola, añadir un servidor MCP con un mensaje en cola, y pausar un
-  escenario cuya tarjeta espera a sus ayudantes.
+- Probada en vivo con `0.13.79-fork.b9bf535` (2026-12-23, tiempos del transcript): un mensaje de 4,9 KB salió de la cola
+  1 s después del turno; Stop paró un turno abierto desde la cola sin alcanzar al siguiente; un servidor MCP añadido
+  durante un turno reinició el proceso al acabar y el mensaje en cola entró una sola vez; y la pausa de un escenario
+  detuvo al subagente de una tarjeta sin turno abierto. El aviso de mensaje perdido solo lo cubren los tests.
 
 **`fix/relay-rate-limit`** — validada: probada en vivo (relay en la Pi y zip `0.13.73-fork.e2405e0`) y aprobada
 por el usuario (2026-12-16); en espera del PR.
@@ -223,7 +233,9 @@ agente trabajando.
 - Preexistente y sin corregir, de la misma carrera (lo que llega en vivo entre el corte y el lote lo borra una
   restauración desde cero): el final de un turno corto con la cola entera, y el inicio de un turno en ese hueco. Va en
   un cambio aparte.
-- Falta probar en vivo: abrir en el teléfono un turno largo, y que quede en reposo cuando acabe.
+- Probada en vivo con `0.13.79-fork.b9bf535` (2026-12-23): abierta en el teléfono a los 13m 50s de un turno de 175
+  llamadas, mostró «En marcha», Parar y el tiempo correcto, y quedó en reposo al acabar («Trabajó 17m 18s»). El final
+  del turno justo durante la restauración solo lo cubre el test.
 
 **`fix/feedback-report-fields`** — el informe de depuración lee mal dos mensajes del IDE.
 - `FeedbackReport.panelShape` (`feedback/FeedbackReport.kt`) espera `echo` y `payload.text("status")`, pero el
@@ -350,6 +362,15 @@ Todas dependen de `fix/remote-turn-state` si reutilizan `restoreFinished`.
   lo que miran `Menu.tsx`, `NewSession.tsx` y `RunSheet.tsx`. `modeMenuOptions` sí lo hace con los modos, y su
   comentario da por hecho que los modelos también. Visto en 0.13.77; sigue igual en 0.13.79.
 - Independiente de las demás ramas.
+
+**`feat/stop-holds-queue`** — propuesta por evaluar; no es un fallo.
+- Al parar un turno, el panel envía enseguida el siguiente mensaje de la cola, y parece que Stop no ha funcionado: en la
+  prueba en vivo del 2026-12-23 hicieron falta varias pulsaciones para detenerlo todo.
+- Es el comportamiento del original (`onTurnEnded` → `sendStatus(IDLE)` → `runQueued`), igual en nuestras ramas.
+- Enfoque a valorar: retener la cola tras un Stop de la persona hasta su siguiente mensaje, con el mecanismo que ya usa
+  una pestaña reabierta (`SessionQueue.hold` / `release`). No debe retenerla el Stop que hace el panel por su cuenta al
+  cambiar de cuenta (`moveTo`).
+- Cambia una decisión del mantenedor: antes de escribir código, decidir si se le propone o si va solo en el fork.
 
 ## Probar juntas las ramas pendientes
 
