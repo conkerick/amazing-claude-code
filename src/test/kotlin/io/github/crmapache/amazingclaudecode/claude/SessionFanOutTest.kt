@@ -374,27 +374,141 @@ class SessionFanOutTest : BasePlatformTestCase() {
         status(hub, "ending-turn", SessionSnapshot.STATUS_RUNNING)
         repeat(10) { hub.broadcast("ending-turn", said("ending-turn")) }
 
-        var ended = false
-        val phone = object : SessionClient {
-            override val id = "phone-ending"
-            val received = CopyOnWriteArrayList<String>()
+        val restores = restoresWhen("ending-turn", maxEntries = 3) { status(hub, "ending-turn", SessionSnapshot.STATUS_IDLE) }
 
-            override fun deliver(messages: List<String>) {
-                if (!ended && messages.any { it.contains("\"runningSeq\"") }) {
-                    ended = true
-                    status(hub, "ending-turn", SessionSnapshot.STATUS_IDLE)
-                }
-                received += messages
+        assertEquals(restores.toString(), 2, restores.size)
+        assertTrue(restores.first().toString(), restores.first().last().contains("\"runningSeq\""))
+        assertFalse(restores.last().toString(), restores.last().last().contains("\"runningSeq\""))
+        assertTrue(restores.last().toString(), restores.last().last().contains("\"upTo\":${hub.lastSeq("ending-turn")}"))
+    }
+
+    /** The same with a turn short enough to be handed over whole: its opening is in the restore, its end was not. */
+    fun testAShortTurnEndedWhileItsRestoreWasHandedOverIsNotLeftRunning() {
+        val hub = hub()
+        status(hub, "short-turn", SessionSnapshot.STATUS_RUNNING)
+        hub.broadcast("short-turn", said("short-turn"))
+
+        val restores = restoresWhen("short-turn") { status(hub, "short-turn", SessionSnapshot.STATUS_IDLE) }
+
+        assertEquals(restores.toString(), 2, restores.size)
+        assertFalse(restores.first().toString(), restores.first().first().contains("\"truncated\":true"))
+        assertFalse(restores.first().toString(), restores.first().any { it.contains("\"state\":\"idle\"") })
+        assertTrue(restores.last().toString(), restores.last().first().contains("\"from\":0"))
+        assertTrue(restores.last().toString(), restores.last().any { it.contains("\"state\":\"idle\"") })
+    }
+
+    /** And the other way round: a turn that began in that moment was wiped, and the phone showed work at rest. */
+    fun testATurnBegunWhileTheRestoreWasHandedOverIsShown() {
+        val hub = hub()
+        hub.broadcast("beginning-turn", said("beginning-turn"))
+
+        val restores = restoresWhen("beginning-turn") { status(hub, "beginning-turn", SessionSnapshot.STATUS_RUNNING) }
+
+        assertEquals(restores.toString(), 2, restores.size)
+        assertFalse(restores.first().toString(), restores.first().any { it.contains("\"state\":\"running\"") })
+        assertTrue(restores.last().toString(), restores.last().any { it.contains("\"state\":\"running\"") })
+    }
+
+    /**
+     * A restore that goes on from what the phone holds does not replace the screen: a turn's end that came ahead of it
+     * stays there, and there is nothing to hand over again.
+     */
+    fun testARestoreThatContinuesAFeedIsNotHandedOverAgain() {
+        val hub = hub()
+        status(hub, "continued-turn", SessionSnapshot.STATUS_RUNNING)
+        val held = hub.lastSeq("continued-turn")
+        hub.broadcast("continued-turn", said("continued-turn"))
+
+        val restores = restoresWhen("continued-turn", since = held) {
+            status(hub, "continued-turn", SessionSnapshot.STATUS_IDLE)
+        }
+
+        assertEquals(SessionSnapshot.STATUS_IDLE, hub.snapshotOf("continued-turn").status)
+        assertEquals(restores.toString(), 1, restores.size)
+        assertTrue(restores.first().toString(), restores.first().first().contains("\"from\":$held"))
+        assertFalse(restores.first().toString(), restores.first().first().contains("\"truncated\":true"))
+    }
+
+    /** One that goes on but is cut short does replace the screen (see restoreStarted in mobile/feed.ts). */
+    fun testACutRestoreThatContinuesAFeedIsHandedOverAgain() {
+        val hub = hub()
+        status(hub, "cut-turn", SessionSnapshot.STATUS_RUNNING)
+        val held = hub.lastSeq("cut-turn")
+        repeat(10) { hub.broadcast("cut-turn", said("cut-turn")) }
+
+        val restores = restoresWhen("cut-turn", maxEntries = 3, since = held) {
+            status(hub, "cut-turn", SessionSnapshot.STATUS_IDLE)
+        }
+
+        assertEquals(restores.toString(), 2, restores.size)
+        assertTrue(restores.first().toString(), restores.first().first().contains("\"truncated\":true"))
+    }
+
+    /**
+     * Turns that change on every hand-over: each one costs a phone the end of the conversation again, and the thread
+     * handing it over reads everything the phones say. Tried again twice, and then left to what comes live.
+     */
+    fun testTurnsThatKeepChangingAreNotHandedOverForGood() {
+        val hub = hub()
+        hub.broadcast("restless-turn", said("restless-turn"))
+        var changes = 0
+
+        val restores = restoresWhen("restless-turn", everyTime = true) {
+            // An end to it all the same, or a failure here would never come back.
+            if (changes < 20) {
+                status(hub, "restless-turn", if (changes++ % 2 == 0) SessionSnapshot.STATUS_RUNNING else SessionSnapshot.STATUS_IDLE)
             }
         }
-        hub.register(phone)
-        hub.attach(phone.id, catchUp = ClaudeSessionHub.CatchUp(sessions = setOf("ending-turn"), maxEntries = 3))
 
-        val restores = phone.received.filter { it.contains("\"type\":\"restoreFinished\"") }
-        assertEquals(restores.toString(), 2, restores.size)
-        assertTrue(restores.first(), restores.first().contains("\"runningSeq\""))
-        assertFalse(restores.last(), restores.last().contains("\"runningSeq\""))
-        assertTrue(restores.last(), restores.last().contains("\"upTo\":${hub.lastSeq("ending-turn")}"))
+        assertEquals(3, restores.size)
+    }
+
+    /** A client that takes the whole project names no conversation, and is handed none of them twice. */
+    fun testAClientOfTheWholeProjectIsHandedItOnce() {
+        val hub = hub()
+        status(hub, "whole-project", SessionSnapshot.STATUS_RUNNING)
+
+        val restores = restoresWhen("whole-project", catchUp = ClaudeSessionHub.CatchUp.EVERYTHING) {
+            status(hub, "whole-project", SessionSnapshot.STATUS_IDLE)
+        }
+
+        assertEquals(restores.toString(), 1, restores.size)
+    }
+
+    /**
+     * What a phone joining [sessionId] is handed, restore by restore, when [meanwhile] happens after the first was put
+     * together and before it went - or after each of them, [everyTime].
+     */
+    private fun restoresWhen(
+        sessionId: String,
+        maxEntries: Int = 50,
+        since: Long = 0,
+        catchUp: ClaudeSessionHub.CatchUp = ClaudeSessionHub.CatchUp(sessions = setOf(sessionId), maxEntries = maxEntries),
+        everyTime: Boolean = false,
+        meanwhile: () -> Unit,
+    ): List<List<String>> {
+        val restores = CopyOnWriteArrayList<List<String>>()
+        val phone = object : SessionClient {
+            override val id = "phone-$sessionId"
+
+            override fun deliver(messages: List<String>) {
+                val of = { type: String ->
+                    messages.indexOfFirst { it.contains("\"type\":\"$type\"") && it.contains("\"sessionId\":\"$sessionId\"") }
+                }
+                if (of("restoreStarted") < 0) return
+
+                val first = restores.isEmpty()
+                restores += messages.subList(of("restoreStarted"), of("restoreFinished") + 1)
+                if (first || everyTime) meanwhile()
+            }
+        }
+        hub().register(phone)
+        try {
+            hub().attach(phone.id, since = mapOf(sessionId to since), catchUp = catchUp)
+        } finally {
+            hub().detach(phone.id)
+        }
+        return restores
     }
 
     /** A turn that has ended, a tail that holds everything, and the panel are told nothing of the kind. */

@@ -633,8 +633,16 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
         countWatchers()
     }
 
-    /** A client says what it has and is caught up with the rest. */
-    fun attach(clientId: String, since: Map<String, Long> = emptyMap(), catchUp: CatchUp = CatchUp.EVERYTHING) {
+    /**
+     * A client says what it has and is caught up with the rest. [turnChecks] - how many more times a conversation
+     * whose turn changed on the way is handed over again (see the end of it).
+     */
+    fun attach(
+        clientId: String,
+        since: Map<String, Long> = emptyMap(),
+        catchUp: CatchUp = CatchUp.EVERYTHING,
+        turnChecks: Int = TURN_CHECKS,
+    ) {
         val client = clients[clientId] ?: return
 
         val batch = ArrayList<String>()
@@ -659,8 +667,8 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
         val present = known + journals.keys.filterNot { it in known || it in closingTabs }
         // Present when listed, closed by the time its turn here came - handed the empty feed with the rest that is gone.
         val closedMeanwhile = mutableListOf<String>()
-        // The turns this client is told are under way (see below), by the entry that opened each.
-        val toldRunning = mutableMapOf<String, Long>()
+        // The turn each feed that replaces a phone's screen was cut in, by the entry that opened it; zero at rest.
+        val turnAtCut = mutableMapOf<String, Long>()
         for (sessionId in present) {
             if (!catchUp.wants(sessionId)) continue
 
@@ -728,7 +736,10 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
                 !client.isLocal && tail.truncated && it.status == SessionSnapshot.STATUS_RUNNING && it.runningSeq > 0
             }
             batch += restoreFinished(sessionId, upTo = upTo, running = running)
-            running?.let { toldRunning[sessionId] = it.runningSeq }
+            // Only for a client that asked for this conversation by name, which is what a phone does.
+            if (catchUp.sessions != null && (seen == 0L || tail.truncated)) {
+                turnAtCut[sessionId] = snapshotAtCut.runningSeq
+            }
 
             // What its mods have standing now - a status line, the panes they hold open. Not in the journal
             // (see ModStates), so this is the only way a client joining now learns it.
@@ -774,12 +785,14 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
         // went: whatever it says from now on comes behind the empty feed, and what it said before is handed
         // over whole.
         //
-        // So is a conversation whose turn ended in that gap: its end was wiped the same way, by a restore saying the
-        // turn runs, and the phone would show it running until something else was said there.
+        // So is a conversation whose turn ended or began in that gap: what said so was wiped the same way, and the
+        // phone would show the turn as it was at the cut until something else was said there. Only a restore that
+        // replaces the screen, from nothing or cut short: one that goes on from what the phone holds leaves the turn
+        // as it came. And not for ever: a hand-over lasts as long as the network takes, and turns can go on changing.
         val returned = gone.filter { it !in closingTabs && (tabs.contains(it) || journals.containsKey(it)) }
-        val ended = toldRunning.filter { (id, turn) -> snapshots[id]?.get()?.runningSeq != turn }.keys
-        if (returned.isNotEmpty() || ended.isNotEmpty()) {
-            attach(clientId, catchUp = catchUp.copy(sessions = returned.toSet() + ended))
+        val turned = turnAtCut.filter { (id, turn) -> turnChecks > 0 && snapshots[id]?.get()?.runningSeq != turn }.keys
+        if (returned.isNotEmpty() || turned.isNotEmpty()) {
+            attach(clientId, catchUp = catchUp.copy(sessions = returned.toSet() + turned), turnChecks = turnChecks - 1)
             return
         }
 
@@ -4134,6 +4147,9 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
     }
 
     companion object {
+
+        /** How many times a conversation is handed over again for a turn that changed on the way (see [attach]). */
+        private const val TURN_CHECKS = 2
 
         fun getInstance(project: Project): ClaudeSessionHub = project.service()
 
