@@ -172,6 +172,8 @@ Cola (actualizar en el mismo commit en que cambia):
 | 17 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
 | 18 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
 | 19 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
+| 20 | `fix/command-with-image` | En curso: un comando enviado con imágenes llega al agente como texto (hecho, falta la prueba en vivo); el mismo fallo tras un `!` o al continuar un escenario, sin empezar, va en el mismo PR |
+| 21 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
 
 ### Contexto para retomar
 
@@ -395,6 +397,36 @@ Todas dependen de `fix/phone-running-turn` si reutilizan `restoreFinished`.
   turno activo repetiría la entrega en casi cada carga.
 - Depende de `fix/phone-running-turn`.
 
+**`fix/command-with-image`** — un comando (`/working-steps ...`) llega al agente como texto, y este dice que el skill no
+existe.
+- Causa: el CLI solo expande un comando si su texto es el último bloque del mensaje y empieza por la barra (medido con
+  2.1.357). El plugin ponía las imágenes detrás: en los transcripts, 13 de 13 envíos con imagen fallaron y 263 de 263 sin
+  imagen funcionaron.
+- Hecho y subido al fork (`e8e308c`): `ClaudeSession.userMessage` pone las imágenes delante solo en los comandos y recorta los
+  espacios iniciales; la vista previa busca la imagen también en la línea siguiente (`ImagePreviews.ofTranscript`); el
+  historial no toma por título las etiquetas de `/clear` o `/compact` con imagen (`ClaudeHistory.serviceReplica`).
+  Revisado por Neon y aprobado por el experto. Suite en Windows: 1883 tests, los 34 fallos conocidos.
+- Descartado: imágenes delante en todos los mensajes. `PromptDelivery.sameMessage` depende del orden actual y un mensaje
+  normal podría enviarse dos veces.
+- Falta probar en vivo: `/working-steps` con una captura, y que la miniatura siga al reiniciar el IDE.
+- **Falta, en esta rama y antes del PR** (misma causa: el plugin pega texto delante del comando). Encontrado por Neon, ya
+  pasa en el original:
+  - tras ejecutar algo con `!`, su salida se antepone al mensaje siguiente (`shellText(runs)` en `App.tsx:5596`).
+    Reproducido contra el CLI: pegada al texto, el comando no se expande; en un bloque propio delante, sí, y el modelo
+    la recibe;
+  - el primer mensaje al continuar un escenario en el chat lleva delante `AFTER_SCENARIO_HEAD`
+    (`ClaudeSessions.releasedRole`). Visto leyendo el código.
+- Enfoque: enviar lo que añade el plugin como bloque propio delante del comando. Cuidado: con el texto pegado,
+  `PromptDelivery.isCommand` da `false` y el comando no espera al final del turno; y ese bloque quedaría en el registro
+  `isMeta`, que la búsqueda ignora (`TranscriptText`): lo ejecutado con `!` dejaría de encontrarse ahí.
+- Sin PR por ahora, por decisión del usuario (2026-12-23). Se prueba con el zip de `fork/test`.
+
+**`fix/plan-command-with-image`** — comando con imagen mientras un plan espera respuesta.
+- `App.tsx:5670` trata lo escrito como respuesta al plan: con imágenes, dibuja la tarjeta y lo manda como mensaje aparte.
+  El hub sigue viendo el turno en marcha y encola el comando (`waitsForTheTurn`), así que sale en los dos sitios.
+- Visto por Neon leyendo el código, no reproducido. Ya pasa en el original.
+- Va aparte de `fix/command-with-image`: es el orden entre el plan y la cola, no cómo se escribe el mensaje al CLI.
+
 ## Probar juntas las ramas pendientes
 
 `fork/test` es la rama para probar el plugin y el relay propio con todo lo pendiente a la vez: `main` más cada
@@ -406,6 +438,7 @@ git merge --no-edit fix/queued-send-stdin-deadlock   # una rama por merge: un oc
 git merge --no-edit fix/relay-rate-recovery
 git merge --no-edit fix/phone-running-turn
 git merge --no-edit fix/restore-tab-first-turn
+git merge --no-edit fix/command-with-image
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
 ```
