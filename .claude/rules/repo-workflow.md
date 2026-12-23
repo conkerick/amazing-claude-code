@@ -83,6 +83,37 @@ el árbol de trabajo ni mueve ramas.
    (`gh pr list --repo crmapache/amazing-claude-code --author @me --state all`), se propone borrarla (paso 9 de
    «Contribuir con un PR»).
 
+## Comprobación antes de abrir un PR
+
+Un PR no puede depender de que el mantenedor acepte otro cambio nuestro. Se comprueba justo antes de abrirlo, aunque ya
+se hiciera al hacer el commit, y se le cuenta el resultado al usuario junto con el título y la descripción.
+
+```
+git fetch upstream && git fetch origin
+B=origin/fix/algo                                  # lo que se publicará, no la copia local
+sim() { git merge-tree --write-tree --name-only --no-messages "$1" "$2" >/dev/null && echo "ok  $2" || echo "CHOCA  $2"; }
+git rev-list --left-right --count upstream/main...$B      # «0 N»: nace de la punta del original
+git log --oneline upstream/main..$B                       # solo los commits de este cambio
+git diff --stat upstream/main...$B                        # solo sus archivos, ninguno de «Divergencias»
+sim $B upstream/main
+for b in $(git for-each-ref --format='%(refname:short)' refs/heads/fix refs/heads/feat); do      # nuestras ramas
+  [ "origin/$b" = "$B" ] && continue
+  sim $B $b; comm -12 <(git rev-list upstream/main..$B | sort) <(git rev-list upstream/main..$b | sort)
+done
+for n in $(gh pr list --repo crmapache/amazing-claude-code --json number -q '.[].number'); do                                 # PR abiertos, de cualquiera
+  git fetch -q upstream pull/$n/head && sim $B FETCH_HEAD | sed "s/FETCH_HEAD/PR $n/"
+done
+```
+
+1. **Sin commits compartidos** con otra rama nuestra: `comm` no imprime nada. Si imprime alguno, la rama arrastra otro
+   cambio y hay que rehacerla desde el original.
+2. **Las pruebas pasan en la rama sola**, no solo en `fork/test`: ahí un cambio puede funcionar gracias a otra rama. La
+   suite completa de Kotlin y la del webview, en su propio worktree; son los números de la línea `Tested:`.
+3. **Si depende de otro cambio, no se publica** hasta que el mantenedor integre ese otro.
+4. **Si solo choca**, se avisa al usuario antes de decidir. Con otra rama nuestra sin publicar, se anota como «Riesgo» en
+   la que irá después. Con un PR abierto, se mira qué archivo choca: si el nuestro no lo toca, el conflicto es de ese PR
+   con el original (el PR 34, en `CHANGELOG.md`, visto el 2026-12-23).
+
 ## Contribuir con un PR
 
 1. Crear la rama desde el original, nunca desde `main` (arrastraría los archivos propios del fork), y sin que
@@ -93,8 +124,7 @@ el árbol de trabajo ni mueve ramas.
    ```
 2. Commit y primer push con el permiso habitual, después de la «Comprobación antes de cualquier commit»:
    `git push -u origin fix/algo`.
-3. Antes de abrir el PR, con el árbol limpio y tras `git fetch upstream`, `git diff --stat upstream/main...HEAD`
-   debe listar solo el cambio, y ningún archivo de «Divergencias» (abajo).
+3. Con el árbol limpio y la rama subida, la «Comprobación antes de abrir un PR» (arriba).
 4. **El PR en el original no se publica sin aprobación explícita del usuario en esa conversación**: preparar
    título y descripción, mostrarlos y esperar el «sí». Un «procede» anterior o genérico no cuenta.
 5. Formato: el de los PR de terceros que el mantenedor integró hechos con Claude (#23, #24, #22):
