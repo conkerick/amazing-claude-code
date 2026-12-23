@@ -172,9 +172,10 @@ Cola (actualizar en el mismo commit en que cambia):
 | 17 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
 | 18 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
 | 19 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
-| 20 | `fix/command-with-image` | Validada; PR preparado, a falta de la confirmación del usuario: un comando enviado con imágenes llega al agente como texto |
+| 20 | `fix/command-with-image` | PR 39 abierto el 2026-12-23, a la vez que el 38 por decisión del usuario: un comando enviado con imágenes llega al agente como texto |
 | 21 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
-| 22 | `fix/command-behind-text` | Hecha y revisada, sin commit ni prueba en vivo; va después de la 20: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
+| 22 | `fix/command-behind-text` | Validada, en espera de que se integre el PR 39, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
+| 23 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
 
 ### Contexto para retomar
 
@@ -416,11 +417,11 @@ existe.
   bloques. Sin probar: el IDE en Linux, y macOS.
 - Un archivo que no es imagen no rompe el comando si va detrás: viaja como `@ruta` dentro del texto (160 de 160 en los
   transcripts, y un PDF probado contra el CLI).
-- PR preparado el 2026-12-23 (título: «fix(session): a slash command sent with a picture is carried out»). El usuario
-  acepta publicarlo con el PR 38 abierto, con su confirmación explícita. Los casos con texto delante van en
-  `fix/command-behind-text`.
+- PR 39 abierto el 2026-12-23 («fix(session): a slash command sent with a picture is carried out»), con el PR 38 todavía
+  abierto y sin conflictos entre ellos. Los casos con texto delante van en `fix/command-behind-text`.
 
-**`fix/command-behind-text`** — un comando llega como texto cuando el panel le pone algo delante. Ya pasa en el original.
+**`fix/command-behind-text`** — validada (`db30cb3`): un comando llega como texto cuando el panel le pone algo delante. Ya
+pasa en el original.
 - Casos: la salida de `!` (`shellText`), una cita (`composePrompt`) y el primer mensaje al continuar un escenario
   (`releasedRole`). Los dos primeros, reproducidos contra el CLI. Además, a mitad de un turno no esperaban al final.
 - Hecho: `PromptDelivery.part` separa el comando en el hub; lo antepuesto viaja en `context`, que en un comando iba vacío,
@@ -435,7 +436,22 @@ existe.
   Resolución: en `userMessage`, imágenes, lo antepuesto y el comando, con un test que lo fije; en `serviceReplica`, buscar
   primero el bloque del comando en cualquier posición y quitarle `[Image #N]`. Una imagen junto a algo antepuesto solo
   funciona con las dos ramas unidas.
-- Falta: commit, unirla en `fork/test`, y probar en vivo los tres casos.
+- Conflictos resueltos así en `fork/test` (`ee811ce`), con el test del orden en `ClaudeSessionsTest`; `rerere` los
+  recuerda. Suite de la combinación: 1961 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1911 del webview.
+- Probada en vivo con `0.13.79-fork.ee811ce` (2026-12-23, visto en los transcripts): un comando tras `!`, a mitad de un
+  turno (esperó en la cola) y con una cita encima del campo junto a una imagen. El agente recibió todo y en orden. Sin
+  probar en vivo: `/btw` y `/fast` con cita en el teléfono, y el primer mensaje al continuar un escenario.
+- Al probar citas en el escritorio: «Citar» mete la cita dentro del campo; encima del campo solo la pone «Bifurcar desde
+  aquí». Y en una conversación donde ya se usó el comando, el agente acierta aunque no se expanda: usar una nueva.
+- Siguiente paso: integrado el PR 39, `git merge upstream/main` en esta rama, resolver y preparar su PR.
+
+**`feat/command-after-quote`** — propuesta por evaluar; no es un fallo.
+- En el escritorio, «Citar» y después el comando deja `"cita" /comando` en el campo, y no se ejecuta. Es lo natural al
+  usarlo: pasó dos veces en las pruebas del 2026-12-23. Mientras tanto, escribir primero el comando y luego citar.
+- Es una regla expresa del mantenedor: un comando con algo delante no es un comando (`captureCommand`, `commandChip` en
+  `slash.ts`). Antes de escribir código, decidir si se le propone.
+- Enfoque a valorar: solo cuando lo que hay delante son chips de cita, enviarlos como bloque aparte, con el mecanismo de
+  `fix/command-behind-text` (depende de ella).
 
 **`fix/plan-command-with-image`** — comando con imagen mientras un plan espera respuesta.
 - `App.tsx:5670` trata lo escrito como respuesta al plan: con imágenes, dibuja la tarjeta y lo manda como mensaje aparte.
@@ -455,6 +471,7 @@ git merge --no-edit fix/relay-rate-recovery
 git merge --no-edit fix/phone-running-turn
 git merge --no-edit fix/restore-tab-first-turn
 git merge --no-edit fix/command-with-image
+git merge --no-edit fix/command-behind-text
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
 ```
