@@ -226,13 +226,16 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
+Abiertos ahora: los PR 41 y 42, los dos a la vez por excepción aprobada por el usuario (2026-12-24). No se publica otro
+hasta que se resuelvan los dos.
+
 Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
 | 1 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
 | 2 | `fix/phone-running-turn` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
-| 3 | `fix/revived-question-answered` | Validada y probada en vivo, en espera del PR: una pregunta sin responder no volvía tras reiniciar el IDE si el turno había editado archivos, su respuesta no la cerraba en los demás clientes, y la respuesta a cualquier pregunta no se veía en todas las pantallas |
+| 3 | `fix/revived-question-answered` | **PR 41 abierto** (2026-12-24): una pregunta sin responder no volvía tras reiniciar el IDE si el turno había editado archivos, su respuesta no la cerraba en los demás clientes, y la respuesta a cualquier pregunta no se veía en todas las pantallas |
 | 4 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 5 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
 | 6 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
@@ -252,7 +255,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 20 | `fix/command-behind-text` | Validada, en espera del PR; antes hay que traer el original, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 21 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
 | 22 | `feat/turn-spend` | Probada en vivo, falta corregir que la sugerencia se carga al turno siguiente y añadir el interruptor (plan en `docs/fork/turn-spend-plan.md`): tokens de entrada, de salida y coste junto a «Trabajó 17m 18s» |
-| 23 | `fix/slash-command-title` | Validada y probada en vivo, en espera del PR: una conversación que empieza con un comando con argumentos se queda sin título, y al retomarla recibe uno ajeno |
+| 23 | `fix/slash-command-title` | **PR 42 abierto** (2026-12-24): una conversación que empieza con un comando con argumentos se queda sin título, y al retomarla recibe uno ajeno |
 | 24 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
 
 ### Contexto para retomar
@@ -303,7 +306,7 @@ agente trabajando.
   hub emite `promptEcho` y `state`: un prompt sale como «promptEcho» sin su longitud y un estado como «status »
   sin decir `running` o `idle`. Visto al diagnosticar `fix/phone-running-turn`. Independiente de las demás.
 
-**`fix/revived-question-answered`** — validada (`3dc55d2`): la pregunta en la que terminó una conversación vuelve activa al
+**`fix/revived-question-answered`** — PR 41, abierto con `3dc55d2`: la pregunta en la que terminó una conversación vuelve activa al
 reabrirla y se cierra en todos los clientes. Sin PR todavía, por decisión del usuario (2026-12-23).
 - Causa del caso visto el 2026-12-23: al acabar la reproducción se añadía la fila de archivos cambiados antes de buscar la
   pregunta (`revivedAsk`), que ya no era lo último. Pasa en el original desde la lista de archivos cambiados.
@@ -540,7 +543,7 @@ pasa en el original.
   Consultarle primero.
   En el PR 36 dejó la línea de tiempo desactivada por defecto porque quita ancho al panel.
 
-**`fix/slash-command-title`** — validada (`fbf7f59`): una conversación que empieza con «/comando argumentos» no recibía título.
+**`fix/slash-command-title`** — PR 42, abierto con `fbf7f59`: una conversación que empieza con «/comando argumentos» no recibía título.
 - Causa: `generate_session_title` con `persist: true` y una descripción que empieza por `/` devuelve `title: null`, enseguida y
   sin error (medido en 2.1.357). Al retomarla, el título se pedía con el mensaje siguiente y no tenía que ver con el tema.
 - Hecho: `SessionTitle.describe` describe el comando con una frase («the /fix command: REVIEW-v1.md») y una respuesta sin
