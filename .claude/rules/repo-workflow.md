@@ -535,8 +535,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`a275338a`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary a275338a -- webview/src/mobile | git apply --index`, y anotar aquí el
+  `fork/test` (`5e7473ea`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 5e7473ea -- webview/src/mobile | git apply --index`, y anotar aquí el
   merge nuevo. De las dos ramas, la que se publique después la lleva en su PR.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
   PR 36 dejó la línea de tiempo desactivada por defecto. La pregunta va en la descripción:
@@ -589,7 +589,7 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
 - Enfoque a valorar: terminar también los descendientes (`ProcessHandle.descendants`), recogidos antes de matar al padre.
 - Independiente de las demás ramas; `fix/tests-on-windows` toca su mismo test.
 
-**`feat/timeline-whole-conversation`** — validada (`93e7f32e`): un punto por mensaje desde que se abre la conversación, hueco si aún
+**`feat/timeline-whole-conversation`** — validada (`6265f877`): un punto por mensaje desde que se abre la conversación, hueco si aún
 no está cargado, y una lista numerada con búsqueda en lugar del resumen. Probada en vivo y aprobada por el usuario.
 - Causa: al reabrir solo se carga el final (60 mensajes o 512 mil caracteres) y los puntos salían solo de lo cargado. En 566
   conversaciones reales, 412 no caben y en 229 se veía un mensaje o ninguno (simulación aproximada del corte).
@@ -599,6 +599,8 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
 - Hecho en la lista (`Directory`), idea tomada de otro plugin y pedida por el usuario: reemplaza siempre al resumen de una línea por
   punto. Se pierde la alineación de cada línea con su punto. Busca en el extracto de 200 caracteres; el pie y Ctrl+F pasan lo
   escrito a la búsqueda del panel. Notas en `timeline.md`, `history.md` y `panel-ui.md`.
+- Cada punto responde al mouse en los 24 px centrales de la franja de 40: antes, salirse 1 px de una tarjeta ya caía en un punto y
+  abría la lista (pasaba en el original). Con la lista abierta responde toda la franja, para poder llegar a ella.
 - Dos cambios sobre decisiones del autor de la línea de tiempo (PR 36) que hay que explicar en el PR: el clic en un punto hueco es una
   excepción a «un gesto, una página», y la rueda sobre la lista la desplaza en vez de recorrer la conversación.
 - Va todo en un commit y un PR por decisión del usuario. Si el mantenedor no quiere la lista, se puede separar: los puntos solos eran
@@ -609,7 +611,7 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
 - Suite: 1909 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1982 del webview. Comparados 999 mensajes de 260
   conversaciones reales: el mismo texto antes y después de cargar. Con todo lo pendiente: 1990 de Kotlin, 0 fallos en Linux y en
   Windows, y 2058 del webview.
-- Probada en vivo con `0.13.79-fork.timeline-list2` (2026-12-24), compilada antes del commit y con el mismo código que `a275338a`. En el
+- Probada en vivo con `0.13.79-fork.timeline-list3` (2026-12-24), compilada antes del commit y con el mismo código que `5e7473ea`. En el
   harness: `?shot=reopened-conversation&cp=0` y `?shot=long-conversation&cp=0`. Sin probar: macOS y un lector de pantalla.
 - **El PR lleva capturas de antes y de ahora, con el contenido en inglés** (pedido por el usuario): los mismos escenarios del harness,
   que ya están en inglés, con el código de `upstream/main` y con el de la rama, y el resumen o la lista abiertos.
