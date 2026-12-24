@@ -226,8 +226,8 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abiertos ahora: los PR 41 y 42, los dos a la vez por excepción aprobada por el usuario (2026-12-24). No se publica otro
-hasta que se resuelvan los dos.
+Abiertos ahora: los PR 41, 42 y 43, los tres a la vez por excepción aprobada por el usuario (2026-12-24). No se publica otro
+hasta que se resuelvan los tres.
 
 Cola (actualizar en el mismo commit en que cambia):
 
@@ -245,7 +245,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 10 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
 | 11 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
 | 12 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
-| 13 | `fix/tests-on-windows` | Validada, en espera del PR: 34 tests de Kotlin, 1 del relay y 9 de `usage-service` fallaban en Windows por cómo estaban escritos, no por el plugin |
+| 13 | `fix/tests-on-windows` | **PR 43 abierto** (2026-12-24): 34 tests de Kotlin, 1 del relay y 9 de `usage-service` fallaban en Windows por cómo estaban escritos, no por el plugin |
 | 14 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
 | 15 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
 | 16 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
@@ -402,7 +402,7 @@ Todas dependen de `fix/phone-running-turn` si reutilizan `restoreFinished`.
   y repite trabajo que la persona acaba de parar), sino guardarlo como «envío no confirmado» que se recupera a mano,
   con sus imágenes y su contexto. Toca `ClaudeSession.write`, que cambió con el PR 38.
 
-**`fix/tests-on-windows`** — validada (`3c586413`): las suites pasan en Windows. Solo cambia tests; en espera del PR.
+**`fix/tests-on-windows`** — PR 43, abierto con `3c586413`: las suites pasan en Windows. Solo cambia tests.
 - **Hasta que se integre, las demás ramas siguen fallando en Windows** en esta lista, y solo un fallo fuera de ella es una
   regresión. Kotlin (34): `AccountStoreTest` (12), `UndiffedEditsTest` (11), `CarryOnFlowTest` (2), `ProbeLeftoversTest` (2),
   `TranscriptTokensTest` (2), `WorkTreeSnapshotsTest` (2), `OpenInEditorTest` (1), `QueueStoreTest` (1) y
