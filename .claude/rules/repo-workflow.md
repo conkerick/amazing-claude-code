@@ -205,7 +205,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 19 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
 | 20 | `fix/command-behind-text` | Validada, en espera del PR; antes hay que traer el original, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 21 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
-| 22 | `feat/turn-spend` | Validada y probada en vivo, falta consultar al mantenedor: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s» |
+| 22 | `feat/turn-spend` | Probada en vivo, falta corregir que la sugerencia se carga al turno siguiente y añadir el interruptor (plan en `docs/fork/turn-spend-plan.md`): tokens de entrada, de salida y coste junto a «Trabajó 17m 18s» |
 | 23 | `fix/slash-command-title` | Validada y probada en vivo, en espera del PR: una conversación que empieza con un comando con argumentos se queda sin título, y al retomarla recibe uno ajeno |
 | 24 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
 
@@ -473,6 +473,8 @@ pasa en el original.
 - Con el modo de permisos `auto` la entrada sale mucho mayor que la suma del transcript (518k frente a 141k): `modelUsage`
   incluye el modelo que revisa cada acción, que no se escribe ahí. Es gasto real: con el mismo mensaje y sin `auto`, las dos
   cifras coinciden exactamente (medido en 2.1.357). Decírselo al mantenedor, porque sorprende.
+- **Para retomar: `docs/fork/turn-spend-plan.md`** (en `main`), con el fallo de la sugerencia, los pasos acordados y la pregunta
+  para el PR.
 - Antes del PR: un comentario del mantenedor en `resultOutcome` llama «ruido» a los tokens y el precio bajo cada turno.
   Consultarle primero.
   En el PR 36 dejó la línea de tiempo desactivada por defecto porque quita ancho al panel.
@@ -568,6 +570,7 @@ nueva se anota aquí en el mismo commit que la introduce.
 |---|---|
 | `.claude/rules/repo-workflow.md` | Este archivo |
 | `scripts/fork-release.sh` | Compilación local del plugin (abajo) |
+| `docs/fork/` | Planes pendientes de nuestras ramas; no van en ningún PR |
 
 ## Compilar un release local para probarlo
 
