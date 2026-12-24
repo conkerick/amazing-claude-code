@@ -254,7 +254,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 19 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
 | 20 | `fix/command-behind-text` | Validada, en espera del PR; antes hay que traer el original, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 21 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
-| 22 | `feat/turn-spend` | Completa y aprobada, falta probarla en vivo; en espera del PR, que no sale hasta que se resuelva el PR 41, con el que choca: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
+| 22 | `feat/turn-spend` | Validada y probada en vivo, en espera del PR, que no sale hasta que se resuelva el PR 41, con el que choca: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
 | 23 | `fix/slash-command-title` | **PR 42 abierto** (2026-12-24): una conversación que empieza con un comando con argumentos se queda sin título, y al retomarla recibe uno ajeno |
 | 24 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
 
@@ -522,11 +522,13 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   muestran la fila; y un `/btw` que agota sus 11 minutos justo cuando acaba un turno.
 - Revisada tres veces por Neon y aprobada por el experto. Suite de la rama: 1909 tests de Kotlin, 0 fallos en Linux y los 34
   conocidos en Windows; 2007 del webview.
-- **Falta probar en vivo**, con el zip `0.13.79-fork.3c6b5d6c` y el relay desplegado desde `fork/test`: el interruptor en el IDE y en
-  el teléfono; que la sugerencia desaparece tras el siguiente arranque y vuelve al apagarlo; dos mensajes cortos seguidos
-  («Responde solo: listo»), que antes salían al doble; `/btw` entre turnos y durante uno; y Stop con subagentes. La cuenta en sí se
-  probó con `0.13.79-fork.6859fc6` (2026-12-24) contra los transcripts, antes del interruptor. Suite de la combinación:
-  1984 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 2032 del webview.
+- Probada en vivo con `0.13.79-fork.3c6b5d6c` y el relay de `fork/test` (2026-12-24), confirmada por el usuario: el interruptor
+  encendido con una conversación ya abierta y en una nueva, `/btw` entre turnos y durante uno, subagentes, Stop, un mensaje con
+  subagentes trabajando, reinicio y apagado. Vistas en pantalla y comparadas con el transcript, las filas de tres mensajes cortos
+  («Responde solo: listo») con el interruptor recién encendido: coinciden, y ninguna sale al doble (33.9k / 4). El primer turno
+  suma además la petición que pone nombre a la pestaña (1.3k / 18). La cuenta se había probado antes con `0.13.79-fork.6859fc6`.
+  Sin probar: un mensaje justo después de `/clear`, sin reiniciar antes (lo cubren los tests), y macOS.
+- Suite de la combinación: 1984 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 2032 del webview.
 - **Riesgo**: choca con el PR 41 en `case 'prompt'` de `feed/build.ts`, así que no se publica hasta que se resuelva. Se conservan
   las dos partes: `const closed = closeChanges(closeRevivedAsk(state))` y, debajo, `leftOpen` y `spendBase`. `rerere` lo recuerda.
   Con el PR 42 no choca.
