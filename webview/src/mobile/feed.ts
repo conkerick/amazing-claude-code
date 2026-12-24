@@ -248,7 +248,7 @@ export const applyMessage = (
     }
 
     case 'agent':
-      return collect({ kind: 'agent', event: message.event, replay: message.replay })
+      return collect({ kind: 'agent', event: message.event, replay: message.replay, suggestions: message.suggestions })
 
     /**
      * A page of older messages. Applied by the shared reducer, boundary and all (see historyPage in
@@ -403,6 +403,9 @@ export const applyMessage = (
 
     case 'processStarted':
       return collect({ kind: 'processStarted', continued: message.continued })
+
+    case 'spentAside':
+      return collect({ kind: 'spentAside' })
 
     /*
      * A past conversation opened in the tab has finished replaying, and the IDE says what lies above the

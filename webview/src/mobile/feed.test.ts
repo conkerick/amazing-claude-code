@@ -46,6 +46,17 @@ const assistant = (text: string, uuid?: string): ShellMessage =>
   })
 
 describe('the phone building a conversation', () => {
+  // The word that a guess will follow this result (see feed/turnSpend.ts): lost on the way, the guess would be
+  // charged to the next turn here and nowhere else.
+  it('hands on what the IDE says of a result', () => {
+    const usage = { input_tokens: 2, output_tokens: 50 }
+    const modelUsage = { 'claude-opus-5-6': { inputTokens: 2, outputTokens: 50, costUSD: 1 } }
+    const event = { type: 'result' as const, subtype: 'success', usage, modelUsage }
+
+    expect(apply([message({ type: 'agent', sessionId: 'main', event })]).state.spendTotals).toBeDefined()
+    expect(apply([message({ type: 'agent', sessionId: 'main', event, suggestions: true })]).state.spendTotals).toBeUndefined()
+  })
+
   it('remembers the number to come back with', () => {
     const feed = apply([
       message({ type: 'status', sessionId: 'main', state: 'running', seq: 7 }),

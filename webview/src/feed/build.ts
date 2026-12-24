@@ -208,6 +208,9 @@ export const reducePanel = (state: PanelState, action: PanelAction, now = Date.n
       // first continues a stint, the second has none to continue and starts one, pause and all.
       const turnReconnected = action.status === 'running' && state.turnStartedAt === undefined
       const stintStarts = turnReconnected && state.stintStartedAt === undefined
+      // A turn that ended without a result spent something nobody named: the next one's totals would carry it. Told by
+      // the turn still standing open, because a Stop is known only to the window it was pressed in.
+      const endedUnnamed = action.status === 'idle' && state.turnStartedAt !== undefined
 
       // What was running when the process went is closed with it - cards AND their counters, which live
       // apart in startedAt: a record left behind there goes on recomputing a duration for a call that
@@ -257,8 +260,7 @@ export const reducePanel = (state: PanelState, action: PanelAction, now = Date.n
         // charge the agent with the minutes spent waiting for a decision earlier in the same work.
         pausedMs: stintOver || stintStarts ? 0 : state.pausedMs,
         waitStartedAt: action.status === 'idle' ? undefined : state.waitStartedAt,
-        // A turn that ended without a result spent something nobody named: the next one's totals would carry it.
-        ...(stoppedSilently ? COUNT_LOST : stintStarts ? { stintSpendTotals: state.spendTotals } : {}),
+        ...(stoppedSilently || endedUnnamed ? COUNT_LOST : stintStarts ? { stintSpendTotals: state.spendTotals } : {}),
         seq: stoppedSilently ? closing.seq + 1 : state.seq,
         turnChanges: closing.turnChanges,
         startedAt: settled?.startedAt ?? state.startedAt,
@@ -373,6 +375,9 @@ export const reducePanel = (state: PanelState, action: PanelAction, now = Date.n
     case 'processStarted':
       return startCount(state, action.continued)
 
+    case 'spentAside':
+      return spentUnnamed(state)
+
     case 'streamPrimed': {
       // The same identifier the first delta would have handed out, and for the same reason: the card
       // being printed and the finished one have to be one node to React, or the reveal animation breaks
@@ -416,6 +421,10 @@ export const reducePanel = (state: PanelState, action: PanelAction, now = Date.n
       // A turn that ended without a result to list its files (see closeChanges) has them listed here, at
       // the edge of the next one.
       const closed = closeChanges(state)
+      // The work before this one was left open - its subagents still at it, or done with no turn to close it: what they
+      // spent since the last result cannot be told from what this request will.
+      const leftOpen = workGoesOn(state.items) || (state.turnStartedAt === undefined && state.stintStartedAt !== undefined)
+      const spendBase = leftOpen ? undefined : state.spendTotals
 
       return {
         ...closed,
@@ -426,7 +435,8 @@ export const reducePanel = (state: PanelState, action: PanelAction, now = Date.n
         ownSwapDue: state.ownSwap ? true : state.ownSwapDue,
         // A new request - a new count, whatever was going on before it (see PanelState.stintStartedAt).
         stintStartedAt: now,
-        stintSpendTotals: state.spendTotals,
+        spendTotals: spendBase,
+        stintSpendTotals: spendBase,
         pausedMs: 0,
         waitStartedAt: undefined,
         streamingText: '',
@@ -632,7 +642,7 @@ export const reducePanel = (state: PanelState, action: PanelAction, now = Date.n
       return { ...state, terminalRefused: action.reason }
 
     case 'agent':
-      return noteOldest(applyAgentEvent(state, action.event, now, action.replay === true), action.event)
+      return noteOldest(applyAgentEvent(state, action.event, now, action.replay === true, action.suggestions === true), action.event)
 
     /**
      * A page of older messages, put above everything on screen.
@@ -1505,6 +1515,8 @@ const applyAgentEvent = (
   now: number,
   /** A past conversation's replay rather than a live turn - see PanelAction. */
   replay = false,
+  /** A turn's result that a guess at the next message will follow - see `suggestions` in protocol.ts. */
+  suggestions = false,
 ): PanelState => {
   // The first event after a chain of retries is the whole account of how it ended: its end has no event
   // of its own (see closeRetryFor).
@@ -1626,7 +1638,7 @@ const applyAgentEvent = (
 
     // The CLI's guess at the next message, if it is still wanted - see takeSuggestion.
     case 'prompt_suggestion':
-      return takeSuggestion(state, event.suggestion, replay)
+      return replay ? state : spentUnnamed(takeSuggestion(state, event.suggestion, replay))
 
     case 'stream_event': {
       const delta = event.event.delta
@@ -1826,7 +1838,9 @@ const applyAgentEvent = (
       // a replay, whose totals belong to a process long gone.
       const { spend, ...totals } = replay
         ? { spend: undefined }
-        : countSpend(state, event, stintOver && state.stintStartedAt !== undefined)
+        : countSpend(state, event, stintOver && state.stintStartedAt !== undefined, suggestions)
+      // A turn ending while its subagents work is a stop on the way: the row that closes the work says it all.
+      const spendSaid = stintOver || cancelled ? spend : undefined
 
       return {
         ...withError,
@@ -1855,7 +1869,7 @@ const applyAgentEvent = (
         suppressNextMeta: false,
         items: state.suppressNextMeta
           ? settled
-          : [...settled, { id: `meta-${withError.seq}`, kind: 'meta', stats, outcome, ...(spend ? { spend } : {}) }],
+          : [...settled, { id: `meta-${withError.seq}`, kind: 'meta', stats, outcome, ...(spendSaid ? { spend: spendSaid } : {}) }],
       }
     }
 
@@ -2952,6 +2966,16 @@ const startCount = (state: PanelState, continued: boolean): PanelState => {
 }
 
 /**
+ * A side question or a guess at the next message went into the totals, and no result will name it. A turn under way
+ * that is the first of its stint keeps the tokens of its own; anything else has nothing left to be measured from.
+ */
+const spentUnnamed = (state: PanelState): PanelState => {
+  const first = state.turnStartedAt !== undefined && state.stintSpendTotals === state.spendTotals
+
+  return { ...state, ...COUNT_LOST, ...(first ? { stintSpendTotals: undefined } : {}) }
+}
+
+/**
  * What a turn's result says was spent, and the totals the next one is measured from (see turnSpend.ts).
  *
  * [whole] asks for the stint rather than for this turn. A stint is measured from its own start only while
@@ -2962,6 +2986,7 @@ const countSpend = (
   state: PanelState,
   event: Extract<AgentEvent, { type: 'result' }>,
   whole: boolean,
+  suggestions: boolean,
 ): Pick<PanelState, 'spendTotals' | 'stintSpendTotals'> & { spend?: Spend } => {
   const totals = event.modelUsage
   const turnFrom = spendStart(state.spendTotals, totals, event.usage)
@@ -2970,11 +2995,13 @@ const countSpend = (
   const unbroken = turnFrom !== undefined && turnFrom === state.spendTotals
   const stintFrom = (first ? turnFrom : unbroken ? state.stintSpendTotals : undefined) ?? 'lost'
 
-  const from = whole ? stintFrom : turnFrom
+  // A later turn of a stint has the subagents' work since the last result in its growth, with nothing to tell it by.
+  const from = whole || first ? stintFrom : undefined
   const counted = totals && from && from !== 'lost' ? spendSince(from, totals) : undefined
   const ownOnly = !whole || first ? spendOfUsage(event.usage) : undefined
 
-  return { spend: counted ?? ownOnly, spendTotals: totals, stintSpendTotals: stintFrom }
+  // Where a guess follows the result, these totals are out of date before the next turn begins.
+  return { spend: counted ?? ownOnly, spendTotals: suggestions ? undefined : totals, stintSpendTotals: stintFrom }
 }
 
 /**
@@ -3039,7 +3066,10 @@ export const formatTokens = (value: number): string => {
 export const formatSpend = ({ input, output, costUsd }: Spend): string => {
   const tokens = `${formatTokens(input)} in / ${formatTokens(output)} out`
   if (!costUsd) return tokens
-  return `${tokens} / ${costUsd < 0.01 ? '<$0.01' : `~$${costUsd.toFixed(2)}`}`
+
+  // Asked of the rounded figure: a price is a difference of two totals, and a cent comes out of one as 0.00999….
+  const dollars = costUsd.toFixed(2)
+  return `${tokens} / ${dollars === '0.00' ? '<$0.01' : `~$${dollars}`}`
 }
 
 /** The text of a finished CONTEXT card - with real before and after figures and a time, when the IDE sent them. */

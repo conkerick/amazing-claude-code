@@ -94,6 +94,7 @@ describe('the reading itself', () => {
   it('is written the way the panel writes tokens and money', () => {
     expect(formatSpend({ input: 893_600, output: 4_000, costUsd: 0.331 })).toBe('893.6k in / 4.0k out / ~$0.33')
     expect(formatSpend({ input: 900, output: 12, costUsd: 0.0004 })).toBe('900 in / 12 out / <$0.01')
+    expect(formatSpend({ input: 900, output: 12, costUsd: 0.03 - 0.02 })).toBe('900 in / 12 out / ~$0.01')
     expect(formatSpend({ input: 900, output: 12 })).toBe('900 in / 12 out')
   })
 })
@@ -150,7 +151,39 @@ describe('the row under a turn', () => {
     const jumped = { [OPUS]: total([900, 0, 9000, 5000, 70]) }
     const state = run([prompt, ...launch, result(own, jumped), ...reported, result(own, { [OPUS]: total([902, 0, 9100, 5050, 71]) })])
     // The first turn has its own main thread to speak for; the whole has nothing to be measured from.
-    expect(spends(state)).toEqual([{ input: 102, output: 50 }, undefined])
+    expect(spends(state)).toEqual([undefined, undefined])
+  })
+
+  it('says nothing on a row with subagents still at work, and all of it on the one that closes the work', () => {
+    const state = run([prompt, ...launch, result(own, first), ...reported, result(own, second)])
+    expect(spends(state)).toEqual([undefined, { input: 204, output: 100, costUsd: 3 }])
+  })
+
+  it('names what a stopped turn spent, subagents left at work or not', () => {
+    const state = run([prompt, ...launch, { kind: 'stopRequested' }, result(own, first)])
+    expect(spends(state)).toEqual([{ input: 102, output: 50, costUsd: 1 }])
+  })
+
+  // Between the first result and the next message they went on spending, and nobody named how much.
+  it('does not charge a new request for the subagents of the one before it', () => {
+    const [idle, done] = reported
+    const state = run([prompt, ...launch, result(own, first), idle!, prompt, done!, result(own, second), prompt, result(own, third)])
+    expect(spends(state)).toEqual([undefined, { input: 102, output: 50 }, { input: 102, output: 50, costUsd: 4 }])
+  })
+
+  it('does not charge a new request for subagents that finished with no turn to close their work', () => {
+    const [idle, done] = reported
+    const state = run([prompt, ...launch, result(own, first), idle!, done!, prompt, result(own, third)])
+    expect(spends(state).at(-1)).toEqual({ input: 102, output: 50 })
+  })
+
+  it('does not charge a stopped turn for the subagents that worked before it', () => {
+    const [idle, , running] = reported
+    const stopped = (said: AgentUsage) =>
+      run([prompt, ...launch, result(own, first), idle!, running!, { kind: 'stopRequested' }, result(said, third)])
+    expect(rows(stopped(own)).at(-1)?.outcome?.state).toBe('stopped')
+    expect(spends(stopped(own)).at(-1)).toEqual({ input: 102, output: 50 })
+    expect(spends(stopped(usage(0, 0, 0, 0))).at(-1)).toBeUndefined()
   })
 
   it('gives tokens without a price for the first turn of a resumed conversation, and both after it', () => {
@@ -223,6 +256,79 @@ describe('the row under a turn', () => {
       const state = run([prompt, fresh, ...launch, result(own, first), ...reported, resumed, result(own, third)])
       expect(spends(state).at(-1)).toBeUndefined()
     })
+  })
+
+  // The guess is paid for after the result and never named: with one in between, the growth is not the turn's.
+  describe('with a process that guesses the next message', () => {
+    const fresh: PanelAction = { kind: 'processStarted', continued: false }
+    const resumed: PanelAction = { kind: 'processStarted', continued: true }
+    const guessed = (...of: Parameters<typeof result>): PanelAction => ({ ...result(...of), suggestions: true }) as PanelAction
+    const guess = agent({ type: 'prompt_suggestion', suggestion: 'run the tests' })
+
+    // A guess cut off by the next message is paid for too, and leaves no line of its own.
+    it('prices the first turn alone, and gives the next ones the tokens of their own', () => {
+      const all = [{ input: 102, output: 50, costUsd: 1 }, { input: 102, output: 50 }]
+      expect(spends(run([prompt, fresh, guessed(own, first), guess, prompt, guessed(own, third)]))).toEqual(all)
+      expect(spends(run([prompt, fresh, guessed(own, first), prompt, guessed(own, third)]))).toEqual(all)
+    })
+
+    it('says nothing about a work it guessed in the middle of', () => {
+      const state = run([prompt, fresh, ...launch, guessed(own, first), ...reported, guessed(own, third)])
+      expect(spends(state)).toEqual([undefined, undefined])
+    })
+
+    it('does so after /clear, for a client that joined later and saw nothing before it', () => {
+      const nothing = usage(0, 0, 0, 0)
+      const state = run([agent({ type: 'conversation_reset' }), guessed(nothing, {}), prompt, guessed(own, first), prompt, guessed(own, third)])
+      expect(spends(state).at(-1)).toEqual({ input: 102, output: 50 })
+    })
+
+    it('counts again once a process without guesses takes over', () => {
+      const state = run([prompt, fresh, guessed(own, first), prompt, resumed, result(own, second), prompt, result(own, third)])
+      expect(spends(state).at(-1)).toEqual({ input: 102, output: 50, costUsd: 4 })
+    })
+
+    it('trusts a guess that came over the word of its process', () => {
+      expect(spends(run([prompt, result(own, first), guess, prompt, result(own, third)])).at(-1)).toEqual({ input: 102, output: 50 })
+      expect(spends(run([prompt, result(own, first), prompt, guess, result(own, third)])).at(-1)).toEqual({ input: 102, output: 50 })
+    })
+  })
+
+  it('does not charge the next turn for a side question asked before it', () => {
+    const state = run([prompt, result(own, first), { kind: 'spentAside' }, prompt, result(own, third), prompt, result(own, { [OPUS]: total([8, 0, 400, 200, 8]) })])
+    expect(spends(state).slice(1)).toEqual([
+      { input: 102, output: 50 },
+      { input: 102, output: 50, costUsd: 1 },
+    ])
+  })
+
+  it('does not charge a turn for a side question that ended during it, and counts on from there', () => {
+    const state = run([prompt, result(own, first), prompt, { kind: 'spentAside' }, result(own, second), prompt, result(own, third)])
+    expect(spends(state).slice(1)).toEqual([{ input: 102, output: 50 }, { input: 102, output: 50, costUsd: 4 }])
+  })
+
+  // The IDE says so before the result, and again when the answer comes: the question may be counted on either side of it.
+  it('charges nobody for a side question still unanswered when the turn ends', () => {
+    const aside: PanelAction = { kind: 'spentAside' }
+    const state = run([prompt, result(own, first), prompt, aside, result(own, second), aside, prompt, result(own, third)])
+    expect(spends(state).slice(1)).toEqual([{ input: 102, output: 50 }, { input: 102, output: 50 }])
+  })
+
+  it('keeps silent about a work with a side question in the middle of it', () => {
+    const state = run([prompt, ...launch, result(own, first), ...reported, { kind: 'spentAside' }, result(own, third)])
+    expect(spends(state).at(-1)).toBeUndefined()
+  })
+
+  // The Stop is known only to the window it was pressed in: a phone and a reloaded panel see the turn just end.
+  it('does not charge the next turn for one that ended without a result, whoever stopped it', () => {
+    const state = run([prompt, result(own, first), prompt, { kind: 'status', status: 'idle' }, prompt, result(own, third)])
+    expect(spends(state)).toEqual([{ input: 102, output: 50, costUsd: 1 }, { input: 102, output: 50 }])
+  })
+
+  it('goes on counting through the idle that follows every result', () => {
+    const idle: PanelAction = { kind: 'status', status: 'idle' }
+    const state = run([prompt, result(own, first), idle, prompt, result(own, second), idle])
+    expect(spends(state).at(-1)).toEqual({ input: 102, output: 50, costUsd: 2 })
   })
 
   it('does not charge the next turn for the ones a rewind cut off', () => {

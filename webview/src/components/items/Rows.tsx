@@ -6,6 +6,7 @@ import { plainLine } from '../../feed/markdown'
 import { formatSpend, formatTokens } from '../../feed/build'
 import { limitWindowName } from '../../feed/usage'
 import { carryOnShown } from '../../feed/carryOn'
+import { useTurnSpend } from '../../hooks/useTurnSpend'
 import { fastReasonText } from '../../feed/fastMode'
 import { useNow } from '../../hooks/useNow'
 import { useT } from '../../i18n'
@@ -303,7 +304,8 @@ export const MetaRow = ({ item }: { item: MetaItem }) => {
           : t.feed.result.worked(item.outcome.duration)
     : ''
 
-  const line = [text, item.spend ? formatSpend(item.spend) : ''].filter(Boolean).join(' · ')
+  const spendShown = useTurnSpend()
+  const line = [text, spendShown && item.spend ? formatSpend(item.spend) : ''].filter(Boolean).join(' · ')
 
   return <div className={s.meta}>{line ? <span>{line}</span> : null}</div>
 }

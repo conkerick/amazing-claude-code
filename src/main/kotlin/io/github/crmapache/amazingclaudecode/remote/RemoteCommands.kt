@@ -496,6 +496,11 @@ internal object RemoteCommands {
          */
         "setTimeline",
         /**
+         * Whether a turn says what it spent (see ClaudePreferences.turnSpend) - a machine setting that also decides
+         * how the desk's conversations are launched. The phone follows it.
+         */
+        "setTurnSpend",
+        /**
          * Putting back the files a turn changed. The phone draws the list and nothing on it to press: a revert
          * is decided looking at the file, and the file is on the desk. The rows show there as put back all the
          * same, because the outcome is said to every client.

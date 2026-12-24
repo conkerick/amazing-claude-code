@@ -179,6 +179,8 @@ export const de: Dict = {
     conversation: 'GESPRÄCH',
     timeline: 'Zeitleiste des Gesprächs anzeigen',
     timelineHint: 'Ein Punkt für jede eigene Nachricht, links neben dem Verlauf',
+    turnSpend: 'Verbrauch jeder Runde anzeigen',
+    turnSpendHint: 'Tokens und geschätzter Preis neben der Zeit. Solange das an ist, schlägt Claude keine nächste Nachricht vor: Der Vorschlag kostet eine eigene Anfrage und würde die Zahlen verfälschen. Jedes Gespräch übernimmt es ab seinem nächsten Start',
   },
 
   restoreTabs: {

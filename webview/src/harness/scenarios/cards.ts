@@ -1775,6 +1775,8 @@ export const scenariosCards: Scenario[] = [
 
   scenario('turn-spend', 'What a turn spent, under its answer', 'cards', [
     checkpoint('A turn with a price', [
+      // Off by default, and this scenario is about it.
+      shell({ type: 'turnSpend', on: true }),
       user('Why does the checkout sheet flicker?'),
       wait(400),
       ...textReply('The sheet remounts on every price tick: its key is the total.'),

@@ -302,6 +302,12 @@ class RemoteFeedTest {
     }
 
     @Test
+    fun `whether a turn says what it spent reaches the phone watching the project`() {
+        assertEquals("turnSpend", RemoteFeed.projectFact("""{"type":"turnSpend","on":true}"""))
+        assertFalse(RemoteFeed.isOverview("turnSpend"))
+    }
+
+    @Test
     fun `everything heavy stays with whoever is watching that project`() {
         assertFalse(RemoteFeed.isOverview("files"))
         assertFalse(RemoteFeed.isOverview(RemoteFeed.SCENARIOS))

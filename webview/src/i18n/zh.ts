@@ -176,6 +176,8 @@ export const zh: Dict = {
     conversation: '对话',
     timeline: '显示对话时间线',
     timelineHint: '你的每条消息对应一个点，排在对话左侧',
+    turnSpend: '显示每轮的消耗',
+    turnSpendHint: '在用时旁显示 token 数和估算价格。开启期间，Claude 不会建议下一条消息：建议需要单独发送一次请求，会让数字失准。每个对话从下次启动起生效',
   },
 
   restoreTabs: {

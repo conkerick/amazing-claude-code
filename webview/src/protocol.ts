@@ -1148,6 +1148,8 @@ type ShellMessageBody =
    * plugin is older than the relay.
    */
   | { type: 'calmColors'; vivid: number; on?: boolean }
+  /** Whether a turn says what it spent - on its own for the same two readers (see ClaudePreferences.turnSpend). */
+  | { type: 'turnSpend'; on: boolean }
   /**
    * Which indicators around the input field are switched off, after somebody flipped one - in this window
    * or another (the setting is the machine's). A joining window learns it from `init` and then from this,
@@ -1568,8 +1570,11 @@ type ShellMessageBody =
    * A conversation's event. `replay` marks a past conversation's replay, opened from the history: the
    * events are the same, but they happened long ago, and nothing of the moment (the taken context
    * window) may be read out of them - the exact figure the IDE sends separately.
+   *
+   * `suggestions` stands on a turn's result alone: its process will guess the next message now, and count what that
+   * cost into the totals this result has just named (see feed/turnSpend.ts).
    */
-  | { type: 'agent'; sessionId: string; event: AgentEvent; replay?: boolean }
+  | { type: 'agent'; sessionId: string; event: AgentEvent; replay?: boolean; suggestions?: boolean }
   /**
    * The replay has been played to the end - from here on this tab holds a live conversation only. The
    * panel needs this to close the work the replay left unfinished: there is nobody left to wait for its
@@ -1798,6 +1803,8 @@ type ShellMessageBody =
    * feed/turnSpend.ts. `continued`: over a conversation already written, so that start is not known to be zero.
    */
   | { type: 'processStarted'; sessionId: string; continued: boolean }
+  /** A side question (`/btw`) is over: it is in the totals, and no turn is to be charged for it. */
+  | { type: 'spentAside'; sessionId: string }
   /**
    * The machine's Claude accounts, and whether it can keep two of them apart at all.
    *
@@ -2752,6 +2759,8 @@ export type WebviewMessage =
   | { type: 'setSpellcheck'; on: boolean }
   /** Whether the feed has its timeline - machine-wide (see ClaudePreferences.timeline). */
   | { type: 'setTimeline'; on: boolean }
+  /** Whether a turn says what it spent - machine-wide (see ClaudePreferences.turnSpend). */
+  | { type: 'setTurnSpend'; on: boolean }
   /** Which indicators around the input field are switched off - the whole list (see indicators.ts). */
   | { type: 'setHiddenIndicators'; hidden: string[] }
   /**

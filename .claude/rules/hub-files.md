@@ -129,7 +129,7 @@ parallel-tabs. Снимки проекта при совпавших начал�
 - `countedAbove`, `lessAbove`, `promptsBefore`, `replayBoundary` - timeline
 - `case 'terminal'`, `case 'terminalRefused'` - terminal-handoff
 - `TodoWrite`/`TaskCreate`/`TaskUpdate`, `tasksCarried`, `pendingTasks` - task-list
-- `stintElapsed`, `stintOver`, `workGoesOn`, `pendingAgents`, подпись под ответом в `case 'result'` - turn-lifecycle; `countSpend`, `formatSpend` - turn-spend
+- `stintElapsed`, `stintOver`, `workGoesOn`, `pendingAgents`, подпись под ответом в `case 'result'` - turn-lifecycle; `countSpend`, `formatSpend`, `spentUnnamed` - turn-spend
 - контекст из реплея в `case 'result'`, `historyPage`, `windowModel`, `resumed`, `SERVICE_BLOCK`,
   `addReplayedPrompt` - history
 - `taskPrompt`, ветка `Workflow`, `applyTaskProgress`, `ASYNC_AGENT_LAUNCHED` - subagents

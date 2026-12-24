@@ -873,6 +873,8 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
             // the change - or simply reloaded the page - came back to the red its owner had damped, and
             // stayed there until the slider was touched again at the desk.
             "the gauges' colour" to { catalog.sendCalmColors() },
+            // The same again: whether a turn says what it spent is the desk's to choose and the phone's to follow.
+            "the turns' figures" to { catalog.sendTurnSpend() },
             // And the models added by hand, for the same reason: `init` does not carry them, so without
             // this a phone would never learn them - and the panel would draw an empty settings row over
             // a list that is not empty.
@@ -1158,7 +1160,14 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
         rawListeners.forEach { it(sessionId, line, replay) }
 
         val replayFlag = if (replay) ""","replay":true""" else ""
-        val envelope = """{"type":"agent","sessionId":"$sessionId"$replayFlag,"event":$line}"""
+        // A guess at the next message is counted into the totals after this very result (see feed/turnSpend.ts). Said on
+        // the result rather than once per process: /clear, a rewind and the journal's own limit all drop what came before.
+        val finished = if (!replay && AgentStream.isTurnResult(line)) conversations.conversation(sessionId) else null
+        val guessFlag = if (finished?.suggesting == true) ""","suggestions":true""" else ""
+        // A side question is counted a moment before it is answered (measured on 2.1.357): a turn that ends in between
+        // has it in its totals already, so the word of it goes ahead of the result.
+        if (finished?.asking == true) sayAsideSpent(sessionId)
+        val envelope = """{"type":"agent","sessionId":"$sessionId"$replayFlag$guessFlag,"event":$line}"""
 
         // /clear leaves the conversation without its past, and so should the journal: a client joining
         // later must not be handed a feed of a conversation that no longer exists. The event itself
@@ -3094,7 +3103,31 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
             asked,
             history,
             onProgress = { progress -> reply(SideQuestion.progressJson(sessionId, id, progress)) },
-            onEnd = { answer -> reply(SideQuestion.answerJson(sessionId, id, answer)) },
+            onEnd = { answer ->
+                noteAsideSpent(sessionId, answer)
+                reply(SideQuestion.answerJson(sessionId, id, answer))
+            },
+        )
+    }
+
+    /**
+     * A side question goes out with the whole conversation, and the CLI counts it into the totals the next turn is
+     * measured by (see feed/turnSpend.ts). The answer reaches its asker alone, so everybody is told this much. One
+     * whose process is gone left no totals to be mixed into, and a tab already closed must not get a journal back.
+     */
+    internal fun noteAsideSpent(sessionId: String, answer: SideQuestion.Answer) {
+        if ((answer as? SideQuestion.Answer.Failed)?.reason == SideQuestion.Reason.ENDED) return
+        if (!isOpen(sessionId)) return
+        sayAsideSpent(sessionId)
+    }
+
+    private fun sayAsideSpent(sessionId: String) {
+        broadcast(
+            sessionId,
+            buildJsonObject {
+                put("type", "spentAside")
+                put("sessionId", sessionId)
+            }.toString(),
         )
     }
 
@@ -4204,6 +4237,7 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
             // all, so a phone opened after the slider was moved - or simply reloaded - came back to the
             // red its owner had damped, and stayed there until somebody at the desk moved it again.
             "calmColors",
+            "turnSpend",
             "init",
             // Right after `init`, which carries the same setting. This fact came first, when the `init` a
             // joining window was given was the copy from the hub's warm-up and brought back an indicator

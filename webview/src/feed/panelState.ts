@@ -550,7 +550,7 @@ export type PanelAction =
    * replay marks an event of a past conversation's replay rather than a live turn: it lands in the feed
    * the same way but tells nothing about the conversation right now (see 'assistant').
    */
-  | { kind: 'agent'; event: AgentEvent; replay?: boolean }
+  | { kind: 'agent'; event: AgentEvent; replay?: boolean; suggestions?: boolean }
   /**
    * The replay is over - from here on this tab holds a live conversation only. Everything the replay
    * left unfinished is closed here: there is nobody left to wait for its result from (see
@@ -673,6 +673,8 @@ export type PanelAction =
   | { kind: 'processReplaced' }
   /** A process came up under the tab and counts its totals from a start of its own - see processStarted in protocol.ts. */
   | { kind: 'processStarted'; continued: boolean }
+  /** A side question was paid for - see spentAside in protocol.ts. */
+  | { kind: 'spentAside' }
   /**
    * The process died on its own. Everything that was "running" would hang like that forever unless it is
    * closed outright and the user told what happened.

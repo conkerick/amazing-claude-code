@@ -175,6 +175,16 @@ internal class ProjectCatalog(
         )
     }
 
+    /** Whether a turn says what it spent (see ClaudePreferences.turnSpend) - a fact for the same two reasons. */
+    fun sendTurnSpend() {
+        hub.broadcastProject(
+            buildJsonObject {
+                put("type", "turnSpend")
+                put("on", ClaudePreferences.turnSpend)
+            }.toString(),
+        )
+    }
+
     /**
      * Which indicators around the input field are switched off. A fact of its own for the second of the
      * calm colours' two reasons only: the setting is machine-wide, so another window has to apply a change

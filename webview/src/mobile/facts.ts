@@ -74,6 +74,8 @@ export interface ProjectFacts extends UsageFacts, BranchFacts {
    * and then the ladder, which is what the screen has always drawn.
    */
   calmVivid?: number
+  /** Whether a turn says what it spent, as the desk has it. Absent until the IDE says - and then it does not. */
+  turnSpend?: boolean
   /**
    * The models added by hand at that desk (see CustomModels.tsx), so this screen offers the same list
    * the panel does.
@@ -179,6 +181,7 @@ export const isFact = (message: ShellMessage): boolean =>
   message.type === 'commands' ||
   message.type === 'locale' ||
   message.type === 'calmColors' ||
+  message.type === 'turnSpend' ||
   message.type === 'customModels' ||
   message.type === 'scenarios' ||
   message.type === 'scenarioQueue' ||
@@ -231,6 +234,10 @@ export const applyFact = (facts: ProjectFacts, message: ShellMessage, watching =
      */
     case 'calmColors':
       return { ...facts, calmVivid: calmVividOf(message) }
+
+    /* Whether a turn says what it spent: chosen at the desk, where it also decides how a conversation starts. */
+    case 'turnSpend':
+      return { ...facts, turnSpend: message.on }
 
     /* And the hand-added models, on the same terms: shown here, added only at the desk. */
     case 'customModels':

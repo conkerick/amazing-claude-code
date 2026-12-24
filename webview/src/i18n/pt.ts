@@ -176,6 +176,8 @@ export const pt: Dict = {
     conversation: 'CONVERSA',
     timeline: 'Mostrar a linha do tempo da conversa',
     timelineHint: 'Um ponto para cada mensagem sua, à esquerda do painel',
+    turnSpend: 'Mostrar o que cada turno gastou',
+    turnSpendHint: 'Tokens e preço estimado ao lado do tempo. Enquanto estiver ativado, o Claude não sugere a sua próxima mensagem: a sugestão gasta uma requisição própria e distorceria os números. Cada conversa passa a segui-lo no próximo início',
   },
 
   restoreTabs: {
