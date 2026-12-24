@@ -190,7 +190,7 @@ Cola (actualizar en el mismo commit en que cambia):
 |---|---|---|
 | 1 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
 | 2 | `fix/phone-running-turn` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
-| 3 | `fix/revived-question-answered` | Ampliada el 2026-12-24 (la respuesta a una pregunta se ve en todas las pantallas), falta probar eso en vivo; en espera del PR (sin fecha, por decisión del usuario): una pregunta sin responder no volvía tras reiniciar el IDE si el turno había editado archivos, y su respuesta no la cerraba en los demás clientes |
+| 3 | `fix/revived-question-answered` | Validada y probada en vivo, en espera del PR: una pregunta sin responder no volvía tras reiniciar el IDE si el turno había editado archivos, su respuesta no la cerraba en los demás clientes, y la respuesta a cualquier pregunta no se veía en todas las pantallas |
 | 4 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 5 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
 | 6 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
@@ -261,7 +261,7 @@ agente trabajando.
   hub emite `promptEcho` y `state`: un prompt sale como «promptEcho» sin su longitud y un estado como «status »
   sin decir `running` o `idle`. Visto al diagnosticar `fix/phone-running-turn`. Independiente de las demás.
 
-**`fix/revived-question-answered`** — validada (`e6eb723`): la pregunta en la que terminó una conversación vuelve activa al
+**`fix/revived-question-answered`** — validada (`3dc55d2`): la pregunta en la que terminó una conversación vuelve activa al
 reabrirla y se cierra en todos los clientes. Sin PR todavía, por decisión del usuario (2026-12-23).
 - Causa del caso visto el 2026-12-23: al acabar la reproducción se añadía la fila de archivos cambiados antes de buscar la
   pregunta (`revivedAsk`), que ya no era lo último. Pasa en el original desde la lista de archivos cambiados.
@@ -279,14 +279,21 @@ reabrirla y se cierra en todos los clientes. Sin PR todavía, por decisión del 
   todas con `promptEcho` (`sendPromptEcho`); ninguna pantalla dibuja la suya. Revisada por Neon, aprobada por el experto y
   probada en el harness. Suite: 1913 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1966 del webview.
   Descartado de la revisión de Neon: validar los `tokens` en las pantallas con `tokensOf` (borraría el texto de un mensaje
-  cuya imagen recortó el diario). Falta en vivo: responder desde el teléfono y desde el IDE, con el zip y el relay de esta rama.
+  cuya imagen recortó el diario).
+- Probada en vivo con `0.13.79-fork.c5a066a` y el relay de `fork/test` (2026-12-24; suite de la combinación: 1979 tests de
+  Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 2013 del webview): respuesta desde el teléfono y desde el IDE,
+  conversación reabierta, reinicio con la pregunta sin responder tras un Write, y subagentes. Visto en los transcripts: la
+  respuesta llega una vez.
+- Para probar el reinicio, pedir Write y no Bash: lo hecho con Bash no sale en la lista de archivos tras reiniciar (es así
+  en el original), y sin lista no se prueba el fallo.
+- Al reanudar una pregunta sin responder, el CLI anota por ella un resultado de «interrumpida», pero solo cuando se envía el
+  mensaje siguiente (medido en 2.1.357): reiniciar otra vez sin contestar no la pierde.
 - `ongoingWait` está aparte, y no en la línea `waitStartedAt` de `case 'status'`, para no chocar con `feat/turn-spend`.
 - Al día con el original (merge `e6eb723`): el PR 36 añadió `countedAbove` a la misma línea de `replayFinished`; se conservan
   los dos. Suite tras el merge: 1908 tests de Kotlin sin fallos en Linux y 1964 del webview; en Windows solo las clases
   afectadas.
-- Probada en vivo con `0.13.79-fork.ffc50dd` (2026-12-23), antes de ese merge: vuelve activa en el IDE y en el teléfono,
-  responderla en uno la cierra en el otro, y la respuesta llega al agente una sola vez (visto en dos transcripts). El resto
-  de la lista (la ×, escribir un mensaje sin usarla y el cronómetro), confirmado por el usuario.
+- La ×, escribir un mensaje sin usar la tarjeta y el cronómetro se probaron con `0.13.79-fork.ffc50dd` (2026-12-23), antes de
+  ese merge.
 - El teléfono decide por su cuenta si la pregunta sigue activa: necesita el relay desplegado con esta rama, no solo el zip.
 
 **`fix/phone-paused-time`** — el tiempo trabajado del teléfono incluye las esperas por decisiones.
@@ -471,9 +478,9 @@ pasa en el original.
 - **Riesgo**: con `fix/phone-running-turn` se mezcla sin conflictos, pero el resultado es incorrecto. `withRunningTurn`
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
-  test «says what was spent only when the work began with the turn it holds». Está solo en el merge `f5130a0` de
+  test «says what was spent only when the work began with the turn it holds». Está solo en el merge `c5a066a` de
   `fork/test`: ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, antes de cerrar el merge:
-  `git show --remerge-diff --format= --binary f5130a0 | git apply --index`. De las dos ramas, la que se publique después
+  `git show --remerge-diff --format= --binary c5a066a | git apply --index`. De las dos ramas, la que se publique después
   la lleva en su PR.
 - **Riesgo**: al traer el original choca con `fix/revived-question-answered` en `case 'prompt'` de `feed/build.ts`. Se
   conservan las dos partes: `const closed = closeChanges(closeRevivedAsk(state))` y, debajo, `leftOpen` y `spendBase`. La
