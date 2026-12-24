@@ -110,9 +110,13 @@ done
 2. **Las pruebas pasan en la rama sola**, no solo en `fork/test`: ahí un cambio puede funcionar gracias a otra rama. La
    suite completa de Kotlin y la del webview, en su propio worktree; son los números de la línea `Tested:`.
 3. **Si depende de otro cambio, no se publica** hasta que el mantenedor integre ese otro.
-4. **Si solo choca**, se avisa al usuario antes de decidir. Con otra rama nuestra sin publicar, se anota como «Riesgo» en
-   la que irá después. Con un PR abierto, se mira qué archivo choca: si el nuestro no lo toca, el conflicto es de ese PR
-   con el original (el PR 34, en `CHANGELOG.md`, visto el 2026-12-23).
+4. **El PR sale limpio.** Todo choque se le cuenta al usuario; si impide publicar depende de con qué sea:
+   - con `upstream/main`: **impide**. Se trae el original a la rama (`git merge upstream/main`), se resuelve y se repiten
+     las pruebas;
+   - con un PR nuestro abierto: **impide**. Se espera a que lo integren o lo rechacen y se resuelve sobre el resultado;
+   - con una rama nuestra sin publicar: no impide. Se anota como «Riesgo» en la que irá después;
+   - con un PR de un tercero: no impide. Se dice qué PR y qué archivo, y si ese PR ya choca por sí solo con el original
+     (`sim upstream/main FETCH_HEAD`): entonces el conflicto no es nuestro.
 
 ## Contribuir con un PR
 
@@ -186,7 +190,7 @@ Cola (actualizar en el mismo commit en que cambia):
 |---|---|---|
 | 1 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
 | 2 | `fix/phone-running-turn` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
-| 3 | `fix/revived-question-answered` | Validada y probada en vivo, en espera del PR (sin fecha, por decisión del usuario): una pregunta sin responder no volvía tras reiniciar el IDE si el turno había editado archivos, y su respuesta no la cerraba en los demás clientes |
+| 3 | `fix/revived-question-answered` | Ampliada el 2026-12-24 (la respuesta a una pregunta se ve en todas las pantallas), falta probar eso en vivo; en espera del PR (sin fecha, por decisión del usuario): una pregunta sin responder no volvía tras reiniciar el IDE si el turno había editado archivos, y su respuesta no la cerraba en los demás clientes |
 | 4 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 5 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
 | 6 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
@@ -270,7 +274,12 @@ reabrirla y se cierra en todos los clientes. Sin PR todavía, por decisión del 
   Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1905 del webview.
 - Descartado: que la pregunta reviva con otra llamada del mismo mensaje detrás (`TodoWrite`, `Read`). Es raro y pide otro
   criterio, no excepciones por tipo de fila. Y que reaparezca tras la × sin recargar el panel: se cerró a propósito.
-- Límite: los demás clientes no ven en el feed la línea con la respuesta, igual que con las preguntas en vivo.
+- Ampliada el 2026-12-24 (`3dc55d2`), para cualquier pregunta y no solo las recuperadas: la respuesta dada en el teléfono no se veía en
+  ninguna pantalla, y la del IDE se perdía al recargar la página. Ahora `askAnswer` lleva `tokens` y el IDE los devuelve a
+  todas con `promptEcho` (`sendPromptEcho`); ninguna pantalla dibuja la suya. Revisada por Neon, aprobada por el experto y
+  probada en el harness. Suite: 1913 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1966 del webview.
+  Descartado de la revisión de Neon: validar los `tokens` en las pantallas con `tokensOf` (borraría el texto de un mensaje
+  cuya imagen recortó el diario). Falta en vivo: responder desde el teléfono y desde el IDE, con el zip y el relay de esta rama.
 - `ongoingWait` está aparte, y no en la línea `waitStartedAt` de `case 'status'`, para no chocar con `feat/turn-spend`.
 - Al día con el original (merge `e6eb723`): el PR 36 añadió `countedAbove` a la misma línea de `replayFinished`; se conservan
   los dos. Suite tras el merge: 1908 tests de Kotlin sin fallos en Linux y 1964 del webview; en Windows solo las clases
@@ -466,6 +475,9 @@ pasa en el original.
   `fork/test`: ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, antes de cerrar el merge:
   `git show --remerge-diff --format= --binary f5130a0 | git apply --index`. De las dos ramas, la que se publique después
   la lleva en su PR.
+- **Riesgo**: al traer el original choca con `fix/revived-question-answered` en `case 'prompt'` de `feed/build.ts`. Se
+  conservan las dos partes: `const closed = closeChanges(closeRevivedAsk(state))` y, debajo, `leftOpen` y `spendBase`. La
+  combinación, con los cambios de esta rama aún sin commit, pasa los tests del webview (2026-12-24).
 - Zip para probar: `0.13.79-fork.6859fc6` (suite de la combinación: 1974 tests de Kotlin, 0 fallos en Linux y los 34
   conocidos en Windows, y 2011 del webview).
 - Probada en vivo con ese zip (2026-12-24), comparando la fila con los transcripts: subagentes, tras retroceder, tras volver
