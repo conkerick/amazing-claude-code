@@ -206,6 +206,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 20 | `fix/command-behind-text` | Validada, en espera del PR; antes hay que traer el original, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 21 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
 | 22 | `feat/turn-spend` | Hecha y subida, falta probarla en vivo y consultar al mantenedor: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s» |
+| 23 | `fix/slash-command-title` | Validada y probada en vivo, en espera del PR: una conversación que empieza con un comando con argumentos se queda sin título, y al retomarla recibe uno ajeno |
 
 ### Contexto para retomar
 
@@ -464,12 +465,25 @@ pasa en el original.
   `fork/test`: ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, antes de cerrar el merge:
   `git show --remerge-diff --format= --binary f5130a0 | git apply --index`. De las dos ramas, la que se publique después
   la lleva en su PR.
-- Zip para probar: `0.13.79-fork.f5130a0` (suite de la combinación: 1973 tests de Kotlin, 0 fallos en Linux y los 34
+- Zip para probar: `0.13.79-fork.6859fc6` (suite de la combinación: 1974 tests de Kotlin, 0 fallos en Linux y los 34
   conocidos en Windows, y 2011 del webview). Falta en vivo: turno normal y con subagentes en una conversación nueva, ida y
   vuelta a la terminal, rewind, modelo custom y teléfono.
 - Antes del PR: un comentario del mantenedor en `resultOutcome` llama «ruido» a los tokens y el precio bajo cada turno.
   Consultarle primero.
   En el PR 36 dejó la línea de tiempo desactivada por defecto porque quita ancho al panel.
+
+**`fix/slash-command-title`** — validada (`fbf7f59`): una conversación que empieza con «/comando argumentos» no recibía título.
+- Causa: `generate_session_title` con `persist: true` y una descripción que empieza por `/` devuelve `title: null`, enseguida y
+  sin error (medido en 2.1.357). Al retomarla, el título se pedía con el mensaje siguiente y no tenía que ver con el tema.
+- Hecho: `SessionTitle.describe` describe el comando con una frase («the /fix command: REVIEW-v1.md») y una respuesta sin
+  título deja una línea en el log. Nota en `tab-names.md`. Revisada por Neon y aprobada por el experto.
+- Suite: 1904 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1956 del webview.
+- Probada en vivo con `0.13.79-fork.fbf7f59` (2026-12-23): casi el mismo mensaje no tuvo título con `f5130a0` y sí con esta
+  versión, en unos 5 s y en español. Sin probar en vivo: un argumento de dos o tres palabras (podría dar un título en inglés)
+  y cerrar y retomar la conversación.
+- Las conversaciones que ya quedaron sin título no se corrigen solas.
+- Visto al revisar, sin corregir y ya en el original: al continuar un escenario con un mensaje normal, el título se pide con
+  las instrucciones del plugin (`AFTER_SCENARIO_HEAD`) delante. Iría en su propia rama.
 
 ## Probar juntas las ramas pendientes
 
@@ -483,6 +497,7 @@ git merge --no-edit fix/phone-running-turn
 git merge --no-edit fix/restore-tab-first-turn
 git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/revived-question-answered
+git merge --no-edit fix/slash-command-title
 git merge --no-commit feat/turn-spend   # sin conflictos, pero lleva una corrección a mano: ver su «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
