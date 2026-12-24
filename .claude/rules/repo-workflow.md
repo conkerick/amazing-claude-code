@@ -245,7 +245,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 10 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
 | 11 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
 | 12 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
-| 13 | `fix/tests-on-windows` | Sin empezar: 34 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
+| 13 | `fix/tests-on-windows` | Validada, en espera del PR: 34 tests de Kotlin, 1 del relay y 9 de `usage-service` fallaban en Windows por cómo estaban escritos, no por el plugin |
 | 14 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
 | 15 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
 | 16 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
@@ -257,6 +257,8 @@ Cola (actualizar en el mismo commit en que cambia):
 | 22 | `feat/turn-spend` | Validada y probada en vivo, en espera del PR, que no sale hasta que se resuelva el PR 41, con el que choca: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
 | 23 | `fix/slash-command-title` | **PR 42 abierto** (2026-12-24): una conversación que empieza con un comando con argumentos se queda sin título, y al retomarla recibe uno ajeno |
 | 24 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
+| 25 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
+| 26 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
 
 ### Contexto para retomar
 
@@ -400,22 +402,17 @@ Todas dependen de `fix/phone-running-turn` si reutilizan `restoreFinished`.
   y repite trabajo que la persona acaba de parar), sino guardarlo como «envío no confirmado» que se recupera a mano,
   con sus imágenes y su contexto. Toca `ClaudeSession.write`, que cambió con el PR 38.
 
-**`fix/tests-on-windows`** — 34 tests fallan en Windows por cómo están escritos; no son fallos del plugin.
-- `AccountStoreTest` (12) y `OpenInEditorTest` (1): rutas de macOS (`/tmp/...`, `/Users/me`) que en Windows son
-  relativas. `TranscriptTokensTest` (2): la clave del proyecto se calcula con `\`; el plugin usa `/`, como el IDE.
-- `UndiffedEditsTest` (11): JSON montado a mano con la ruta de Windows sin escapar (`answerLine`, `resultLine`).
-- `CarryOnFlowTest` (2): el CLI falso es un script `/bin/sh`; puede pasar a un proceso Java como `FakeAgentProcess`.
-- `WorkTreeSnapshotsTest` (2, desde 0.13.78): el git falso (`git-gate`, en `overlappingScans`) también es un script
-  `/bin/sh`; Windows no lo ejecuta (error 193) y el test acaba en «no repository lookup».
-- `ProbeLeftoversTest` (2): enlaces simbólicos sin privilegio. `QueueStoreTest` (1): `setWritable(false)` sobre una
-  carpeta, que Windows ignora. Saltarlos en Windows o simular el fallo de otro modo.
-- `UsageFeaturesTest` (1): busca `"\n\n"` en `SideMenu.tsx`, y con el checkout en CRLF (`core.autocrlf=true`)
-  hay `\r\n`.
-- Fuera de Kotlin, `pnpm test` en `relay/` falla 2 veces (`src/http/static.test.ts` y su copia compilada en `dist/`):
-  «does not follow a link out of the folder it serves» crea un enlace simbólico sin privilegio (`EPERM: symlink`).
-  Visto al traer 0.13.74 (2026-12-15).
-- Se corrige por partes, una clase por iteración, todo en esta rama y un solo PR. Mientras tanto, la suite se compara
-  contra esta lista: un fallo fuera de ella es una regresión.
+**`fix/tests-on-windows`** — validada (`3c586413`): las suites pasan en Windows. Solo cambia tests; en espera del PR.
+- **Hasta que se integre, las demás ramas siguen fallando en Windows** en esta lista, y solo un fallo fuera de ella es una
+  regresión. Kotlin (34): `AccountStoreTest` (12), `UndiffedEditsTest` (11), `CarryOnFlowTest` (2), `ProbeLeftoversTest` (2),
+  `TranscriptTokensTest` (2), `WorkTreeSnapshotsTest` (2), `OpenInEditorTest` (1), `QueueStoreTest` (1) y
+  `UsageFeaturesTest` (1). Relay: el enlace de `static.test.ts` (2 si existe su copia en `dist/`). `usage-service`: 9 de
+  `store.test.ts`, que borraban la carpeta con la base SQLite todavía abierta.
+- Suite: 1903 tests de Kotlin, 0 fallos en Windows y en Linux; relay y `usage-service` sin fallos en los dos. macOS, sin
+  probar. Revisada por Neon y aprobada por el experto.
+- Límite: sin el privilegio de crear enlaces simbólicos, los dos tests de enlaces de `ProbeLeftoversTest` pasan en Windows sin
+  comprobar nada.
+- El git falso de `WorkTreeSnapshotsTest` es un alias de git y no un proceso Java: con Java, la clase tardaba 30 s.
 
 **`fix/restore-tab-first-turn`** — validada (`2729b2d`): probada en vivo y aprobada por el usuario; en espera del PR.
 - Causa: la lista de pestañas se guardaba al enviar el primer mensaje, antes de que el CLI diera el id de la
@@ -573,6 +570,23 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   idiomas que remita a «Volver al chat» (o a cerrar la otra terminal, si no es la nuestra). Mirar si a `/btw` le pasa igual.
 - Independiente de las demás ramas.
 
+**`fix/probe-leftovers-junction`** — `ProbeLeftovers.sweep` sigue las *junctions* de Windows y borra lo que hay al otro lado.
+- Su comentario promete lo contrario: «A link is removed as a link and never followed». Con enlaces simbólicos lo cumple.
+- Causa: para Java una *junction* es una carpeta normal (`isDirectory` con `NOFOLLOW_LINKS` da `true`, `isSymbolicLink` da
+  `false`) y `walkFileTree` entra en ella. Medido con esas mismas llamadas en JDK 21 y JBR 25, no con el plugin en marcha.
+- Alcance: solo restos de más de 10 minutos con los nombres que limpia, en las carpetas de los sondeos. No se ha visto un caso
+  real, pero lo borrado no se recupera.
+- Enfoque a valorar: `isOther` sí da `true`. Con él, borrar la *junction* sin entrar (`preVisitDirectory`, `SKIP_SUBTREE`) y no
+  tratarla como carpeta en `isRealDirectory`. Test en Windows con `mklink /J`, que no pide privilegio.
+- Independiente de las demás ramas; `fix/tests-on-windows` toca su mismo test.
+
+**`fix/snapshots-git-timeout`** — un git colgado puede retener las instantáneas más allá de su plazo (`TIMEOUT_MS`, 15 s).
+- Causa: `WorkTreeSnapshots.stream` llama a `destroyForcibly` solo sobre el proceso directo. Si git lanzó otro (un filtro, LFS), ese
+  hijo conserva abierta la salida y la lectura no termina; `take` espera con el cerrojo de la carpeta tomado.
+- Leído en el código por Neon y el experto, no reproducido. Primero, un test que lo reproduzca con un hijo que siga vivo.
+- Enfoque a valorar: terminar también los descendientes (`ProcessHandle.descendants`), recogidos antes de matar al padre.
+- Independiente de las demás ramas; `fix/tests-on-windows` toca su mismo test.
+
 ## Probar juntas las ramas pendientes
 
 `fork/test` es la rama para probar el plugin y el relay propio con todo lo pendiente a la vez: `main` más cada
@@ -586,6 +600,7 @@ git merge --no-edit fix/restore-tab-first-turn
 git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/revived-question-answered
 git merge --no-edit fix/slash-command-title
+git merge --no-edit fix/tests-on-windows
 git merge --no-commit feat/turn-spend   # choca con el PR 41 y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
