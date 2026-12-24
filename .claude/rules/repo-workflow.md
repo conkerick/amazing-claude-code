@@ -205,8 +205,9 @@ Cola (actualizar en el mismo commit en que cambia):
 | 19 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
 | 20 | `fix/command-behind-text` | Validada, en espera del PR; antes hay que traer el original, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 21 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
-| 22 | `feat/turn-spend` | Hecha y subida, falta probarla en vivo y consultar al mantenedor: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s» |
+| 22 | `feat/turn-spend` | Validada y probada en vivo, falta consultar al mantenedor: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s» |
 | 23 | `fix/slash-command-title` | Validada y probada en vivo, en espera del PR: una conversación que empieza con un comando con argumentos se queda sin título, y al retomarla recibe uno ajeno |
+| 24 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
 
 ### Contexto para retomar
 
@@ -466,8 +467,12 @@ pasa en el original.
   `git show --remerge-diff --format= --binary f5130a0 | git apply --index`. De las dos ramas, la que se publique después
   la lleva en su PR.
 - Zip para probar: `0.13.79-fork.6859fc6` (suite de la combinación: 1974 tests de Kotlin, 0 fallos en Linux y los 34
-  conocidos en Windows, y 2011 del webview). Falta en vivo: turno normal y con subagentes en una conversación nueva, ida y
-  vuelta a la terminal, rewind, modelo custom y teléfono.
+  conocidos en Windows, y 2011 del webview).
+- Probada en vivo con ese zip (2026-12-24), comparando la fila con los transcripts: subagentes, tras retroceder, tras volver
+  de la terminal, modelo custom (tokens sin precio) y teléfono (abierto a mitad de un turno; confirmado por el usuario).
+- Con el modo de permisos `auto` la entrada sale mucho mayor que la suma del transcript (518k frente a 141k): `modelUsage`
+  incluye el modelo que revisa cada acción, que no se escribe ahí. Es gasto real: con el mismo mensaje y sin `auto`, las dos
+  cifras coinciden exactamente (medido en 2.1.357). Decírselo al mantenedor, porque sorprende.
 - Antes del PR: un comentario del mantenedor en `resultOutcome` llama «ruido» a los tokens y el precio bajo cada turno.
   Consultarle primero.
   En el PR 36 dejó la línea de tiempo desactivada por defecto porque quita ancho al panel.
@@ -479,11 +484,21 @@ pasa en el original.
   título deja una línea en el log. Nota en `tab-names.md`. Revisada por Neon y aprobada por el experto.
 - Suite: 1904 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1956 del webview.
 - Probada en vivo con `0.13.79-fork.fbf7f59` (2026-12-23): casi el mismo mensaje no tuvo título con `f5130a0` y sí con esta
-  versión, en unos 5 s y en español. Sin probar en vivo: un argumento de dos o tres palabras (podría dar un título en inglés)
-  y cerrar y retomar la conversación.
+  versión, en unos 5 s y en español. También con un argumento de dos palabras (título en español) y al cerrar y retomar la
+  conversación (conserva el suyo).
 - Las conversaciones que ya quedaron sin título no se corrigen solas.
 - Visto al revisar, sin corregir y ya en el original: al continuar un escenario con un mensaje normal, el título se pide con
   las instrucciones del plugin (`AFTER_SCENARIO_HEAD`) delante. Iría en su propia rama.
+
+**`fix/rewind-terminal-held`** — el aviso al retroceder no dice que la conversación está en la terminal.
+- Visto en vivo el 2026-12-24 con `0.13.79-fork.6859fc6`; ya está en el original. Impedirlo es correcto (dos procesos
+  escribirían el mismo transcript); lo que falla es el motivo que se muestra.
+- Causa: `ClaudeSession.start` no arranca si la terminal tiene la conversación, y `Rewind.Refusal.ofError` convierte ese
+  «sin proceso» en `noProcess`. `ClaudeSessionHub.previewRewind` y `rewind` no miran antes `terminal.holding`, como sí hace
+  `freeToSay`.
+- Enfoque a valorar: un motivo propio, comprobado en el hub antes de despertar la conversación, con un texto en los diez
+  idiomas que remita a «Volver al chat» (o a cerrar la otra terminal, si no es la nuestra). Mirar si a `/btw` le pasa igual.
+- Independiente de las demás ramas.
 
 ## Probar juntas las ramas pendientes
 
