@@ -149,7 +149,8 @@ done
    - cada push a la rama **actualiza el PR al instante**: no es un borrador local;
    - el mantenedor suele subir commits propios a la rama antes de integrarla (#22, #24–#27): antes de añadir
      nada, `git pull --ff-only`; si las historias divergen, revisar ambos lados antes de fusionar;
-   - **nunca `force-push`** sobre ella.
+   - **nunca `force-push`** sobre ella;
+   - GitHub ejecuta en cada PR los tipos, la compilación y los tests (`checks.yml`), solo en Linux.
 8. Un PR pendiente **no se mezcla en `main`**: el mantenedor lo modifica al integrarlo y las dos versiones
    chocarían. Se espera a que lo integre y llega con la sincronización normal. Si se necesita antes, se compila
    el release desde la rama del PR o desde `fork/test` (ver «Probar juntas las ramas pendientes»). Si lo rechaza
@@ -183,30 +184,28 @@ Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| 1 | `fix/queued-send-stdin-deadlock` | PR 38 abierto el 2026-12-23: un mensaje de la cola mayor que la tubería (4 KB en Windows, 64 KB en Linux) puede no llegar nunca al CLI, y Stop y Force stop no lo paran |
-| 2 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 3 | `fix/phone-running-turn` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
-| 4 | `fix/revived-question-answered` | Hecha y subida, falta probarla en vivo: una pregunta sin responder no volvía tras reiniciar el IDE si el turno había editado archivos, y su respuesta no la cerraba en los demás clientes |
-| 5 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
-| 6 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
-| 7 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
-| 8 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
-| 9 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
-| 10 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
-| 11 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
-| 12 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
-| 13 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
-| 14 | `fix/tests-on-windows` | Sin empezar: 34 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
-| 15 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
-| 16 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
-| 17 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
-| 18 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
-| 19 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
-| 20 | `fix/command-with-image` | PR 39 abierto el 2026-12-23, a la vez que el 38 por decisión del usuario: un comando enviado con imágenes llega al agente como texto |
-| 21 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
-| 22 | `fix/command-behind-text` | Validada, en espera de que se integre el PR 39, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
-| 23 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
-| 24 | `feat/turn-spend` | Hecha y subida, falta probarla en vivo y consultar al mantenedor: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s» |
+| 1 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
+| 2 | `fix/phone-running-turn` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 3 | `fix/revived-question-answered` | Validada y probada en vivo, en espera del PR (sin fecha, por decisión del usuario): una pregunta sin responder no volvía tras reiniciar el IDE si el turno había editado archivos, y su respuesta no la cerraba en los demás clientes |
+| 4 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
+| 5 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
+| 6 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
+| 7 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
+| 8 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
+| 9 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
+| 10 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
+| 11 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
+| 12 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
+| 13 | `fix/tests-on-windows` | Sin empezar: 34 tests fallan en Windows por cómo están escritos, no por el plugin; se corrige por partes |
+| 14 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
+| 15 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
+| 16 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
+| 17 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
+| 18 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
+| 19 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
+| 20 | `fix/command-behind-text` | Validada, en espera del PR; antes hay que traer el original, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
+| 21 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
+| 22 | `feat/turn-spend` | Hecha y subida, falta probarla en vivo y consultar al mantenedor: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s» |
 
 ### Contexto para retomar
 
@@ -214,43 +213,12 @@ Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos 
 de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
 
-**`fix/queued-send-stdin-deadlock`** — validada (`dcb8f5d`): probada en vivo el 2026-12-23; PR 38 abierto ese día.
-- Causa: el mensaje de la cola se escribía en stdin desde el hilo que lee el stdout del CLI (`result` → `endTurn` →
-  `runQueued` → `write`). Con más de ~4 KB (la tubería del JDK en Windows) ninguno de los dos avanzaba; Stop
-  esperaba esa escritura en el único hilo de mensajes del panel (`WebviewHost.inbox`) y Force stop, detrás de Stop.
-- Hecho, solo en `ClaudeSession.kt`: la salida se procesa en un hilo por proceso (`Reading`, `cut` al bajarlo),
-  las escrituras a un proceso retirado se descartan sin error, y Stop se escribe aparte y por delante del mensaje
-  siguiente (`ahead`). `AgentPipesTest` reproduce el bloqueo con un proceso real (`FakeAgentProcess`). Nota en
-  `turn-lifecycle.md`. Aprobada por el experto tras seis rondas.
-- Descartado: Force stop por un canal prioritario. Adelanta órdenes anteriores del panel: un mensaje quitado de la
-  cola llegaba a ejecutarse.
-- Probada con `0.13.73-fork.e2405e0` (uso normal, sin incidencias) y con `0.13.75-fork.134bcda`: un mensaje de
-  4,6 KB puesto en cola durante un turno de 14 llamadas llegó al CLI 0,7 s después de acabar el turno (marcas de
-  tiempo del transcript, 2026-12-16). Stop en un turno abierto desde la cola no se probó a mano.
-- Al día con 0.13.79 (merge `0c0736c`). Título del PR: «fix(session): a long queued message no longer hangs the tab»,
-  sin «on Windows».
-- Corregido en `dcb8f5d`, casi todo regresiones de la propia rama: un mensaje que se va con un proceso que retiró el
-  panel (reinicio por MCP o capas de ajustes, suspensión, cambio de cuenta) se avisa una vez y libera la pestaña
-  (`Written`, `setAside`, `restarting`); la pausa de un escenario vuelve a parar los ayudantes de una tarjeta sin turno
-  abierto (`whenIdle`); un Stop no alcanza al turno siguiente; un proceso nuevo no nace ocupado. También un doble
-  arranque durante el reinicio que ya estaba en el original. Aprobado por el experto.
-- Suite completa: 1890 tests; 0 fallos en Linux y los 34 conocidos en Windows.
-- No es solo de Windows (medido el 2026-12-23 con el mismo test sobre el original y la rama): el original se bloquea en
-  Windows desde 5 KB, el menor tamaño probado, y en Linux con 100 KB de texto o una imagen de 150 KB, pero no con 40 KB.
-  Con la rama pasan todos en los dos sistemas. macOS, sin probar.
-- Descartado: reenviar solo el mensaje perdido (puede ejecutarse dos veces o después de un Force stop); recuperarlo es
-  de `fix/queued-message-recovery`. Dos mensajes perdidos a la vez avisan dos veces, como en el original.
-- Probada en vivo con `0.13.79-fork.b9bf535` (2026-12-23, tiempos del transcript): un mensaje de 4,9 KB salió de la cola
-  1 s después del turno; Stop paró un turno abierto desde la cola sin alcanzar al siguiente; un servidor MCP añadido
-  durante un turno reinició el proceso al acabar y el mensaje en cola entró una sola vez; y la pausa de un escenario
-  detuvo al subagente de una tarjeta sin turno abierto. El aviso de mensaje perdido solo lo cubren los tests.
-
 **`fix/relay-rate-recovery`** — validada: probada en vivo (relay en la Pi y zip `0.13.73-fork.e2405e0`) y aprobada
 por el usuario (2026-12-16); en espera del PR.
 - Se llamaba `fix/relay-rate-limit`: rehecha el 2026-12-23 desde el original 0.13.79 con los mismos cambios y sus dos
   commits (`04b3268`, `e6e13f8`), porque los anteriores, ya subidos (`ced1511`), llevaban `Co-Authored-By`. Suite
   completa: 1910 tests de Kotlin (0 fallos en Linux, los 34 conocidos en Windows) y 46 del relay (0 en Linux, el del
-  enlace simbólico en Windows). `fork/test` aún contiene los commits antiguos hasta que se rehaga.
+  enlace simbólico en Windows).
 
 **`fix/phone-running-turn`** — el teléfono no muestra «En marcha»/Parar ni «Claude está pensando · X» con el
 agente trabajando.
@@ -272,8 +240,8 @@ agente trabajando.
   teléfono «En marcha» (segunda entrega), y diario, cerrojo y snapshot se toman juntos. Aprobado por el
   experto.
 - Se llamaba `fix/remote-turn-state`: rehecha el 2026-12-23 desde el original con el mismo código (árbol idéntico a
-  `f92a035`), porque dos de sus commits, ya subidos, llevaban `Co-Authored-By`. `fork/test` aún contiene los antiguos
-  hasta que se rehaga. Borrador del PR en `build/pr-phone-running-turn.md` (local, sin versionar).
+  `f92a035`), porque dos de sus commits, ya subidos, llevaban `Co-Authored-By`. Borrador del PR en
+  `build/pr-phone-running-turn.md` (local, sin versionar).
 - Ampliada en `7d95cb2`: también un turno corto que acaba, o uno que empieza, mientras se entrega una restauración que
   sustituye la pantalla (`turnAtCut`), con dos repeticiones como máximo (`TURN_CHECKS`) y solo para quien pide una
   conversación por su nombre. Revisada por Neon y aprobada por el experto. Suite completa: 1890 tests de Kotlin (0
@@ -287,8 +255,8 @@ agente trabajando.
   hub emite `promptEcho` y `state`: un prompt sale como «promptEcho» sin su longitud y un estado como «status »
   sin decir `running` o `idle`. Visto al diagnosticar `fix/phone-running-turn`. Independiente de las demás.
 
-**`fix/revived-question-answered`** — hecha y subida (`d9dd513`): la pregunta en la que terminó una conversación vuelve
-activa al reabrirla y se cierra en todos los clientes. Falta probarla en vivo.
+**`fix/revived-question-answered`** — validada (`e6eb723`): la pregunta en la que terminó una conversación vuelve activa al
+reabrirla y se cierra en todos los clientes. Sin PR todavía, por decisión del usuario (2026-12-23).
 - Causa del caso visto el 2026-12-23: al acabar la reproducción se añadía la fila de archivos cambiados antes de buscar la
   pregunta (`revivedAsk`), que ya no era lo último. Pasa en el original desde la lista de archivos cambiados.
 - Hecho en el panel (`feed/build.ts`): la pregunta se busca antes; la cierran un mensaje escrito sin usar la tarjeta
@@ -302,8 +270,13 @@ activa al reabrirla y se cierra en todos los clientes. Falta probarla en vivo.
   criterio, no excepciones por tipo de fila. Y que reaparezca tras la × sin recargar el panel: se cerró a propósito.
 - Límite: los demás clientes no ven en el feed la línea con la respuesta, igual que con las preguntas en vivo.
 - `ongoingWait` está aparte, y no en la línea `waitStartedAt` de `case 'status'`, para no chocar con `feat/turn-spend`.
-- Por probar con `0.13.79-fork.ffc50dd`: reiniciar el IDE con una pregunta pendiente tras editar un archivo; responderla
-  desde el teléfono (se cierra en el panel, llega una vez y el cronómetro avanza); la ×; y escribir un mensaje sin usarla.
+- Al día con el original (merge `e6eb723`): el PR 36 añadió `countedAbove` a la misma línea de `replayFinished`; se conservan
+  los dos. Suite tras el merge: 1908 tests de Kotlin sin fallos en Linux y 1964 del webview; en Windows solo las clases
+  afectadas.
+- Probada en vivo con `0.13.79-fork.ffc50dd` (2026-12-23), antes de ese merge: vuelve activa en el IDE y en el teléfono,
+  responderla en uno la cierra en el otro, y la respuesta llega al agente una sola vez (visto en dos transcripts). El resto
+  de la lista (la ×, escribir un mensaje sin usarla y el cronómetro), confirmado por el usuario.
+- El teléfono decide por su cuenta si la pregunta sigue activa: necesita el relay desplegado con esta rama, no solo el zip.
 
 **`fix/phone-paused-time`** — el tiempo trabajado del teléfono incluye las esperas por decisiones.
 - Causa: el panel descuenta las esperas por permiso, pregunta o plan con `attentionStarted`/`attentionEnded`
@@ -362,7 +335,7 @@ Todas dependen de `fix/phone-running-turn` si reutilizan `restoreFinished`.
   a mitad (Force stop), no queda ni en la cola ni en el transcript, y tras reiniciar el IDE desaparece hasta su tarjeta.
 - Enfoque del experto: no reinsertarlo solo (puede duplicarse si el CLI leyó una parte, entra en bucle con el `idle`
   y repite trabajo que la persona acaba de parar), sino guardarlo como «envío no confirmado» que se recupera a mano,
-  con sus imágenes y su contexto. Depende de `fix/queued-send-stdin-deadlock` (toca `ClaudeSession.write`).
+  con sus imágenes y su contexto. Toca `ClaudeSession.write`, que cambió con el PR 38.
 
 **`fix/tests-on-windows`** — 34 tests fallan en Windows por cómo están escritos; no son fallos del plugin.
 - `AccountStoreTest` (12) y `OpenInEditorTest` (1): rutas de macOS (`/tmp/...`, `/Users/me`) que en Windows son
@@ -434,27 +407,6 @@ Todas dependen de `fix/phone-running-turn` si reutilizan `restoreFinished`.
   turno activo repetiría la entrega en casi cada carga.
 - Depende de `fix/phone-running-turn`.
 
-**`fix/command-with-image`** — un comando (`/working-steps ...`) llega al agente como texto, y este dice que el skill no
-existe.
-- Causa: el CLI solo expande un comando si su texto es el último bloque del mensaje y empieza por la barra (medido con
-  2.1.357). El plugin ponía las imágenes detrás: en los transcripts, 13 de 13 envíos con imagen fallaron y 263 de 263 sin
-  imagen funcionaron.
-- Hecho y subido al fork (`e8e308c`): `ClaudeSession.userMessage` pone las imágenes delante solo en los comandos y recorta los
-  espacios iniciales; la vista previa busca la imagen también en la línea siguiente (`ImagePreviews.ofTranscript`); el
-  historial no toma por título las etiquetas de `/clear` o `/compact` con imagen (`ClaudeHistory.serviceReplica`).
-  Revisado por Neon y aprobado por el experto. Suite en Windows: 1883 tests, los 34 fallos conocidos.
-- Descartado: imágenes delante en todos los mensajes. `PromptDelivery.sameMessage` depende del orden actual y un mensaje
-  normal podría enviarse dos veces.
-- Probado en vivo con `0.13.79-fork.6b65816` (2026-12-23, visto en el transcript): `/working-steps` con una imagen se
-  expandió, el agente respondió con datos que solo están en el cuerpo del comando y describió la imagen, y la miniatura
-  siguió ahí al reiniciar el IDE (confirmado por el usuario).
-- En Linux (WSL): 1883 tests de Kotlin y 0 fallos, 1897 del webview, y el CLI se comporta igual con el orden de los
-  bloques. Sin probar: el IDE en Linux, y macOS.
-- Un archivo que no es imagen no rompe el comando si va detrás: viaja como `@ruta` dentro del texto (160 de 160 en los
-  transcripts, y un PDF probado contra el CLI).
-- PR 39 abierto el 2026-12-23 («fix(session): a slash command sent with a picture is carried out»), con el PR 38 todavía
-  abierto y sin conflictos entre ellos. Los casos con texto delante van en `fix/command-behind-text`.
-
 **`fix/command-behind-text`** — validada (`db30cb3`): un comando llega como texto cuando el panel le pone algo delante. Ya
 pasa en el original.
 - Casos: la salida de `!` (`shellText`), una cita (`composePrompt`) y el primer mensaje al continuar un escenario
@@ -467,18 +419,18 @@ pasa en el original.
   aparece en la búsqueda.
 - Descartado: ponerlo detrás como argumento (un comando puede pasar `$ARGUMENTS` a la shell). Y `@doc.pdf /comando` no es
   un fallo: `slash.ts` dice que un comando con algo escrito delante no es un comando.
-- **Riesgo**: choca con `fix/command-with-image` en `userMessage`, `serviceReplica`, sus tests y `turn-lifecycle.md`.
+- **Riesgo**: choca con el original desde que integró el PR 39 en `userMessage`, `serviceReplica`, sus tests y `turn-lifecycle.md`.
   Resolución: en `userMessage`, imágenes, lo antepuesto y el comando, con un test que lo fije; en `serviceReplica`, buscar
   primero el bloque del comando en cualquier posición y quitarle `[Image #N]`. Una imagen junto a algo antepuesto solo
-  funciona con las dos ramas unidas.
-- Conflictos resueltos así en `fork/test` (`ee811ce`), con el test del orden en `ClaudeSessionsTest`; `rerere` los
+  funciona con los dos cambios unidos.
+- Conflictos resueltos así en `fork/test` (`261889d`), con el test del orden en `ClaudeSessionsTest`; `rerere` los
   recuerda. Suite de la combinación: 1961 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1911 del webview.
 - Probada en vivo con `0.13.79-fork.ee811ce` (2026-12-23, visto en los transcripts): un comando tras `!`, a mitad de un
   turno (esperó en la cola) y con una cita encima del campo junto a una imagen. El agente recibió todo y en orden. Sin
   probar en vivo: `/btw` y `/fast` con cita en el teléfono, y el primer mensaje al continuar un escenario.
 - Al probar citas en el escritorio: «Citar» mete la cita dentro del campo; encima del campo solo la pone «Bifurcar desde
   aquí». Y en una conversación donde ya se usó el comando, el agente acierta aunque no se expanda: usar una nueva.
-- Siguiente paso: integrado el PR 39, `git merge upstream/main` en esta rama, resolver y preparar su PR.
+- Siguiente paso: `git merge upstream/main` en esta rama, resolver y preparar su PR.
 
 **`feat/command-after-quote`** — propuesta por evaluar; no es un fallo.
 - En el escritorio, «Citar» y después el comando deja `"cita" /comando` en el campo, y no se ejecuta. Es lo natural al
@@ -492,7 +444,7 @@ pasa en el original.
 - `App.tsx:5670` trata lo escrito como respuesta al plan: con imágenes, dibuja la tarjeta y lo manda como mensaje aparte.
   El hub sigue viendo el turno en marcha y encola el comando (`waitsForTheTurn`), así que sale en los dos sitios.
 - Visto por Neon leyendo el código, no reproducido. Ya pasa en el original.
-- Va aparte de `fix/command-with-image`: es el orden entre el plan y la cola, no cómo se escribe el mensaje al CLI.
+- Va aparte del PR 39: es el orden entre el plan y la cola, no cómo se escribe el mensaje al CLI.
 
 **`feat/turn-spend`** — hecha y subida (`6ea1043`): «Trabajó 17m 18s · 893.6k in / 4.0k out / ~$0.33» al cerrar cada turno.
 - El coste es la estimación del CLI; el plugin no tiene tabla de precios. La entrada incluye la caché. Con un modelo sin
@@ -508,17 +460,16 @@ pasa en el original.
 - **Riesgo**: con `fix/phone-running-turn` se mezcla sin conflictos, pero el resultado es incorrecto. `withRunningTurn`
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
-  test «says what was spent only when the work began with the turn it holds». Está solo en el merge `ffc50dd` de
+  test «says what was spent only when the work began with the turn it holds». Está solo en el merge `f5130a0` de
   `fork/test`: ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, antes de cerrar el merge:
-  `git show --remerge-diff --format= --binary ffc50dd | git apply --index`. De las dos ramas, la que se publique después
+  `git show --remerge-diff --format= --binary f5130a0 | git apply --index`. De las dos ramas, la que se publique después
   la lleva en su PR.
-- Con `fix/queued-send-stdin-deadlock` tampoco hay conflicto de texto; `onProcessStarted` usa campos de la clase y no
-  variables de `start()` porque esa rama mueve la llamada a `adopt`.
-- Zip para probar: `0.13.79-fork.ffc50dd` (suite de la combinación: 1967 tests de Kotlin, los 34 conocidos, y 1952 del
-  webview). Falta en vivo: turno normal y con subagentes en una conversación nueva, ida y vuelta a la terminal, rewind,
-  modelo custom y teléfono.
+- Zip para probar: `0.13.79-fork.f5130a0` (suite de la combinación: 1973 tests de Kotlin, 0 fallos en Linux y los 34
+  conocidos en Windows, y 2011 del webview). Falta en vivo: turno normal y con subagentes en una conversación nueva, ida y
+  vuelta a la terminal, rewind, modelo custom y teléfono.
 - Antes del PR: un comentario del mantenedor en `resultOutcome` llama «ruido» a los tokens y el precio bajo cada turno.
   Consultarle primero.
+  En el PR 36 dejó la línea de tiempo desactivada por defecto porque quita ancho al panel.
 
 ## Probar juntas las ramas pendientes
 
@@ -527,11 +478,9 @@ rama `fix/...` de la cola y del PR abierto. Es desechable: no se hace PR desde e
 
 ```
 git switch -C fork/test main        # la rehace desde cero cada vez
-git merge --no-edit fix/queued-send-stdin-deadlock   # una rama por merge: un octopus no admite conflictos
-git merge --no-edit fix/relay-rate-recovery
+git merge --no-edit fix/relay-rate-recovery   # una rama por merge: un octopus no admite conflictos
 git merge --no-edit fix/phone-running-turn
 git merge --no-edit fix/restore-tab-first-turn
-git merge --no-edit fix/command-with-image
 git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/revived-question-answered
 git merge --no-commit feat/turn-spend   # sin conflictos, pero lleva una corrección a mano: ver su «Riesgo»
