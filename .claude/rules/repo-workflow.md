@@ -259,6 +259,8 @@ Cola (actualizar en el mismo commit en que cambia):
 | 24 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
 | 25 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
 | 26 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
+| 27 | `feat/timeline-whole-conversation` | Hecha y revisada, falta probarla en el IDE: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados |
+| 28 | `fix/interrupted-tool-note` | Sin empezar: al reabrir una conversación, la marca del CLI «[Request interrupted by user for tool use]» sale como un mensaje de la persona |
 
 ### Contexto para retomar
 
@@ -533,8 +535,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`3c6b5d6c`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary 3c6b5d6c -- webview/src/mobile | git apply --index`, y anotar aquí el
+  `fork/test` (`e67a60ca`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary e67a60ca -- webview/src/mobile | git apply --index`, y anotar aquí el
   merge nuevo. De las dos ramas, la que se publique después la lleva en su PR.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
   PR 36 dejó la línea de tiempo desactivada por defecto. La pregunta va en la descripción:
@@ -587,6 +589,32 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
 - Enfoque a valorar: terminar también los descendientes (`ProcessHandle.descendants`), recogidos antes de matar al padre.
 - Independiente de las demás ramas; `fix/tests-on-windows` toca su mismo test.
 
+**`feat/timeline-whole-conversation`** — hecha y subida (`b8173c4e`): un punto por mensaje desde que se abre la conversación, hueco
+si aún no está cargado. Falta probarla en el IDE.
+- Causa: al reabrir solo se carga el final (60 mensajes o 512 mil caracteres) y los puntos salían solo de lo cargado. En 566
+  conversaciones reales, 412 no caben y en 229 se veía un mensaje o ninguno (simulación aproximada del corte).
+- Hecho: el IDE manda con `replayFinished` el uuid y un extracto de cada mensaje que queda arriba (`unloadedPrompts`, 32 KB como
+  máximo), en la misma lectura en que ya los contaba. Un clic en un punto hueco carga las páginas necesarias y va a él. Notas en
+  `timeline.md` y `history.md`.
+- Es una excepción a «un gesto, una página», regla deliberada del autor de la línea de tiempo (PR 36), y hay que explicarla en el
+  PR: el clic dice adónde ir. La rueda, los chevrones y las teclas siguen igual.
+- Revisada por Neon y aprobada por el experto. Descartado: quitar la lista del mensaje que va al teléfono, que la ignora (1-8 KB), y
+  no leer los mensajes cuando la lista no se usa (35 ms de 5148 al abrir 150 conversaciones).
+- Suite: 1909 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1973 del webview. Comparados 999 mensajes de 260
+  conversaciones reales: el mismo texto antes y después de cargar.
+- Probada en el harness, no en el IDE: `?shot=reopened-conversation&cp=0`. macOS, sin probar.
+- **El PR lleva dos capturas, antes y ahora, con el contenido en inglés** (pedido por el usuario): el mismo escenario del harness, que
+  ya está en inglés, con el código de `upstream/main` y con el de la rama, y el resumen abierto en las dos.
+- **Riesgo**: choca con `feat/turn-spend` en los `import` de `feed/panelState.ts`; se conservan las dos líneas, y `rerere` lo recuerda.
+
+**`fix/interrupted-tool-note`** — la marca de una herramienta interrumpida se dibuja como mensaje de la persona al reabrir.
+- Causa: `INTERRUPTED` (`feed/build.ts`) y `NOT_PROMPTS` (`ClaudeHistory.kt`) comparan con «[Request interrupted by user]» exacto, y el
+  CLI escribe también «[Request interrupted by user for tool use]». Ya pasa en el original.
+- Efecto: una tarjeta «YOU» que nadie escribió, contada en los números de la línea de tiempo. En 5 de 260 conversaciones reales.
+- Enfoque a valorar: aceptar las dos frases en los dos lados a la vez, o los números se descuadran. Que siga siendo un mensaje lo que
+  la persona escriba citando la marca (ya hay test).
+- Independiente de las demás ramas.
+
 ## Probar juntas las ramas pendientes
 
 `fork/test` es la rama para probar el plugin y el relay propio con todo lo pendiente a la vez: `main` más cada
@@ -601,6 +629,7 @@ git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/revived-question-answered
 git merge --no-edit fix/slash-command-title
 git merge --no-edit fix/tests-on-windows
+git merge --no-edit feat/timeline-whole-conversation
 git merge --no-commit feat/turn-spend   # choca con el PR 41 y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
