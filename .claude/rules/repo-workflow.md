@@ -186,7 +186,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 1 | `fix/queued-send-stdin-deadlock` | PR 38 abierto el 2026-12-23: un mensaje de la cola mayor que la tubería (4 KB en Windows, 64 KB en Linux) puede no llegar nunca al CLI, y Stop y Force stop no lo paran |
 | 2 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
 | 3 | `fix/phone-running-turn` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
-| 4 | `fix/revived-question-answered` | Sin empezar: una pregunta revivida tras reiniciar el IDE no se cierra en el teléfono |
+| 4 | `fix/revived-question-answered` | Hecha y subida, falta probarla en vivo: una pregunta sin responder no volvía tras reiniciar el IDE si el turno había editado archivos, y su respuesta no la cerraba en los demás clientes |
 | 5 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 6 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
 | 7 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
@@ -287,19 +287,23 @@ agente trabajando.
   hub emite `promptEcho` y `state`: un prompt sale como «promptEcho» sin su longitud y un estado como «status »
   sin decir `running` o `idle`. Visto al diagnosticar `fix/phone-running-turn`. Independiente de las demás.
 
-**`fix/revived-question-answered`** — una pregunta respondida sigue «esperando» en el teléfono, y cada
-respuesta extra le llega al agente como mensaje nuevo.
-- Causa: tras reiniciar el IDE, la pregunta en la que acabó el reinicio revive como tarjeta (`revivedAsk`,
-  `webview/src/feed/build.ts:989`). Sin proceso que la espere, `SessionPermissions.answerAsk` (`:322`) la
-  manda como mensaje, pero no la recuerda (`remember`) ni avisa `askResolved`: el teléfono no se entera y
-  una segunda respuesta vuelve a enviarse. Visto en `idea.log`: dos `No question waiting for an answer`
-  con el mismo id.
-- Enfoque propuesto: en esa rama de `answerAsk`, si el mensaje se entregó, `remember` + `askResolved
-  "answered"`. Desde 0.13.79 `hub.prompt(..., intoOpenTab = true)` ya devuelve si se entregó, y con la pestaña
-  cerrada el texto vuelve al teléfono (`onTabClosed`): solo falta el caso entregado.
-- No tocar: que `revivedAsk` reviva aunque la conversación siguiera tras el reinicio es decisión del
-  mantenedor.
-- Siguiente iteración: crear la rama desde `upstream/main`, que ya trae el PR #32 y `da2984f`.
+**`fix/revived-question-answered`** — hecha y subida (`d9dd513`): la pregunta en la que terminó una conversación vuelve
+activa al reabrirla y se cierra en todos los clientes. Falta probarla en vivo.
+- Causa del caso visto el 2026-12-23: al acabar la reproducción se añadía la fila de archivos cambiados antes de buscar la
+  pregunta (`revivedAsk`), que ya no era lo último. Pasa en el original desde la lista de archivos cambiados.
+- Hecho en el panel (`feed/build.ts`): la pregunta se busca antes; la cierran un mensaje escrito sin usar la tarjeta
+  (`closeRevivedAsk`) y el resultado de la propia llamada; y el tiempo que la tarjeta estuvo a la vista antes del turno no se
+  le descuenta (`ongoingWait`).
+- Hecho en el IDE (`SessionPermissions`): responderla o cerrarla con la × avisa a todos (`leftoverClosed`) y la respuesta
+  llega al agente una sola vez (`claim`). Nota en `permissions.md`.
+- Revisada dos veces por Neon y aprobada por el experto; las últimas correcciones, solo por el experto. Suite: 1881 tests de
+  Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1905 del webview.
+- Descartado: que la pregunta reviva con otra llamada del mismo mensaje detrás (`TodoWrite`, `Read`). Es raro y pide otro
+  criterio, no excepciones por tipo de fila. Y que reaparezca tras la × sin recargar el panel: se cerró a propósito.
+- Límite: los demás clientes no ven en el feed la línea con la respuesta, igual que con las preguntas en vivo.
+- `ongoingWait` está aparte, y no en la línea `waitStartedAt` de `case 'status'`, para no chocar con `feat/turn-spend`.
+- Por probar con `0.13.79-fork.ffc50dd`: reiniciar el IDE con una pregunta pendiente tras editar un archivo; responderla
+  desde el teléfono (se cierra en el panel, llega una vez y el cronómetro avanza); la ×; y escribir un mensaje sin usarla.
 
 **`fix/phone-paused-time`** — el tiempo trabajado del teléfono incluye las esperas por decisiones.
 - Causa: el panel descuenta las esperas por permiso, pregunta o plan con `attentionStarted`/`attentionEnded`
@@ -504,13 +508,13 @@ pasa en el original.
 - **Riesgo**: con `fix/phone-running-turn` se mezcla sin conflictos, pero el resultado es incorrecto. `withRunningTurn`
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
-  test «says what was spent only when the work began with the turn it holds». Está solo en el merge `fd222e9` de
+  test «says what was spent only when the work began with the turn it holds». Está solo en el merge `ffc50dd` de
   `fork/test`: ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, antes de cerrar el merge:
-  `git show --remerge-diff --format= --binary fd222e9 | git apply --index`. De las dos ramas, la que se publique después
+  `git show --remerge-diff --format= --binary ffc50dd | git apply --index`. De las dos ramas, la que se publique después
   la lleva en su PR.
 - Con `fix/queued-send-stdin-deadlock` tampoco hay conflicto de texto; `onProcessStarted` usa campos de la clase y no
   variables de `start()` porque esa rama mueve la llamada a `adopt`.
-- Zip para probar: `0.13.79-fork.fd222e9` (suite de la combinación: 1962 tests de Kotlin, los 34 conocidos, y 1944 del
+- Zip para probar: `0.13.79-fork.ffc50dd` (suite de la combinación: 1967 tests de Kotlin, los 34 conocidos, y 1952 del
   webview). Falta en vivo: turno normal y con subagentes en una conversación nueva, ida y vuelta a la terminal, rewind,
   modelo custom y teléfono.
 - Antes del PR: un comentario del mantenedor en `resultOutcome` llama «ruido» a los tokens y el precio bajo cada turno.
@@ -529,6 +533,7 @@ git merge --no-edit fix/phone-running-turn
 git merge --no-edit fix/restore-tab-first-turn
 git merge --no-edit fix/command-with-image
 git merge --no-edit fix/command-behind-text
+git merge --no-edit fix/revived-question-answered
 git merge --no-commit feat/turn-spend   # sin conflictos, pero lleva una corrección a mano: ver su «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
