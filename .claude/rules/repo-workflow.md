@@ -259,7 +259,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 24 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
 | 25 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
 | 26 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
-| 27 | `feat/timeline-whole-conversation` | Hecha y revisada, falta probarla en el IDE: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados |
+| 27 | `feat/timeline-whole-conversation` | Validada y probada en vivo, en espera del PR: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados, y al pasar el mouse abre una lista numerada con búsqueda |
 | 28 | `fix/interrupted-tool-note` | Sin empezar: al reabrir una conversación, la marca del CLI «[Request interrupted by user for tool use]» sale como un mensaje de la persona |
 
 ### Contexto para retomar
@@ -535,8 +535,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`e67a60ca`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary e67a60ca -- webview/src/mobile | git apply --index`, y anotar aquí el
+  `fork/test` (`a275338a`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary a275338a -- webview/src/mobile | git apply --index`, y anotar aquí el
   merge nuevo. De las dos ramas, la que se publique después la lleva en su PR.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
   PR 36 dejó la línea de tiempo desactivada por defecto. La pregunta va en la descripción:
@@ -589,22 +589,30 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
 - Enfoque a valorar: terminar también los descendientes (`ProcessHandle.descendants`), recogidos antes de matar al padre.
 - Independiente de las demás ramas; `fix/tests-on-windows` toca su mismo test.
 
-**`feat/timeline-whole-conversation`** — hecha y subida (`b8173c4e`): un punto por mensaje desde que se abre la conversación, hueco
-si aún no está cargado. Falta probarla en el IDE.
+**`feat/timeline-whole-conversation`** — validada (`93e7f32e`): un punto por mensaje desde que se abre la conversación, hueco si aún
+no está cargado, y una lista numerada con búsqueda en lugar del resumen. Probada en vivo y aprobada por el usuario.
 - Causa: al reabrir solo se carga el final (60 mensajes o 512 mil caracteres) y los puntos salían solo de lo cargado. En 566
   conversaciones reales, 412 no caben y en 229 se veía un mensaje o ninguno (simulación aproximada del corte).
-- Hecho: el IDE manda con `replayFinished` el uuid y un extracto de cada mensaje que queda arriba (`unloadedPrompts`, 32 KB como
-  máximo), en la misma lectura en que ya los contaba. Un clic en un punto hueco carga las páginas necesarias y va a él. Notas en
-  `timeline.md` y `history.md`.
-- Es una excepción a «un gesto, una página», regla deliberada del autor de la línea de tiempo (PR 36), y hay que explicarla en el
-  PR: el clic dice adónde ir. La rueda, los chevrones y las teclas siguen igual.
-- Revisada por Neon y aprobada por el experto. Descartado: quitar la lista del mensaje que va al teléfono, que la ignora (1-8 KB), y
-  no leer los mensajes cuando la lista no se usa (35 ms de 5148 al abrir 150 conversaciones).
-- Suite: 1909 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1973 del webview. Comparados 999 mensajes de 260
-  conversaciones reales: el mismo texto antes y después de cargar.
-- Probada en el harness, no en el IDE: `?shot=reopened-conversation&cp=0`. macOS, sin probar.
-- **El PR lleva dos capturas, antes y ahora, con el contenido en inglés** (pedido por el usuario): el mismo escenario del harness, que
-  ya está en inglés, con el código de `upstream/main` y con el de la rama, y el resumen abierto en las dos.
+- Hecho en los puntos: el IDE manda con `replayFinished` el uuid, un extracto y el número de cada mensaje que queda arriba
+  (`unloadedPrompts`, 32 KB como máximo), en la misma lectura en que ya los contaba. Un clic en un punto hueco carga las páginas
+  necesarias y va a él.
+- Hecho en la lista (`Directory`), idea tomada de otro plugin y pedida por el usuario: reemplaza siempre al resumen de una línea por
+  punto. Se pierde la alineación de cada línea con su punto. Busca en el extracto de 200 caracteres; el pie y Ctrl+F pasan lo
+  escrito a la búsqueda del panel. Notas en `timeline.md`, `history.md` y `panel-ui.md`.
+- Dos cambios sobre decisiones del autor de la línea de tiempo (PR 36) que hay que explicar en el PR: el clic en un punto hueco es una
+  excepción a «un gesto, una página», y la rueda sobre la lista la desplaza en vez de recorrer la conversación.
+- Va todo en un commit y un PR por decisión del usuario. Si el mantenedor no quiere la lista, se puede separar: los puntos solos eran
+  el commit `b8173c4e`, que ya no está en ninguna rama.
+- Revisada dos veces por Neon y aprobada por el experto. Descartado: quitar la lista del mensaje que va al teléfono, que la ignora
+  (1-8 KB); no leer los mensajes cuando no se usan (35 ms de 5148 al abrir 150 conversaciones); y el patrón combobox completo para
+  lectores de pantalla, que el panel no usa en ningún buscador.
+- Suite: 1909 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1982 del webview. Comparados 999 mensajes de 260
+  conversaciones reales: el mismo texto antes y después de cargar. Con todo lo pendiente: 1990 de Kotlin, 0 fallos en Linux y en
+  Windows, y 2058 del webview.
+- Probada en vivo con `0.13.79-fork.timeline-list2` (2026-12-24), compilada antes del commit y con el mismo código que `a275338a`. En el
+  harness: `?shot=reopened-conversation&cp=0` y `?shot=long-conversation&cp=0`. Sin probar: macOS y un lector de pantalla.
+- **El PR lleva capturas de antes y de ahora, con el contenido en inglés** (pedido por el usuario): los mismos escenarios del harness,
+  que ya están en inglés, con el código de `upstream/main` y con el de la rama, y el resumen o la lista abiertos.
 - **Riesgo**: choca con `feat/turn-spend` en los `import` de `feed/panelState.ts`; se conservan las dos líneas, y `rerere` lo recuerda.
 
 **`fix/interrupted-tool-note`** — la marca de una herramienta interrumpida se dibuja como mensaje de la persona al reabrir.
