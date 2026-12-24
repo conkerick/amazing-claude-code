@@ -254,7 +254,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 19 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
 | 20 | `fix/command-behind-text` | Validada, en espera del PR; antes hay que traer el original, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 21 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
-| 22 | `feat/turn-spend` | Probada en vivo, falta corregir que la sugerencia se carga al turno siguiente y añadir el interruptor (plan en `docs/fork/turn-spend-plan.md`): tokens de entrada, de salida y coste junto a «Trabajó 17m 18s» |
+| 22 | `feat/turn-spend` | Completa y aprobada, falta probarla en vivo; en espera del PR, que no sale hasta que se resuelva el PR 41, con el que choca: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
 | 23 | `fix/slash-command-title` | **PR 42 abierto** (2026-12-24): una conversación que empieza con un comando con argumentos se queda sin título, y al retomarla recibe uno ajeno |
 | 24 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
 
@@ -509,39 +509,44 @@ pasa en el original.
 - Visto por Neon leyendo el código, no reproducido. Ya pasa en el original.
 - Va aparte del PR 39: es el orden entre el plan y la cola, no cómo se escribe el mensaje al CLI.
 
-**`feat/turn-spend`** — hecha y subida (`6ea1043`): «Trabajó 17m 18s · 893.6k in / 4.0k out / ~$0.33» al cerrar cada turno.
+**`feat/turn-spend`** — completa y subida (`0f5644f`): «Trabajó 17m 18s · 893.6k in / 4.0k out / ~$0.33» al cerrar cada turno,
+con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono sigue lo elegido en el IDE.
 - El coste es la estimación del CLI; el plugin no tiene tabla de precios. La entrada incluye la caché. Con un modelo sin
-  precio conocido (los custom) salen solo los tokens.
-- Cómo: `modelUsage` es un acumulado de la conversación, así que cada fila es lo que creció (`feed/turnSpend.ts`,
-  `countSpend` en `build.ts`). El IDE avisa de cada proceso nuevo con `processStarted`, porque el acumulado vuelve a
-  empezar ahí. Si la cuenta se perdió (rewind, turno sin resultado, hueco en la restauración), no se inventa. Nota en
-  `turn-spend.md`.
-- Límite aceptado: el primer turno tras reanudar una conversación suele mostrar solo los tokens del hilo principal, sin
-  precio. Las conversaciones abiertas del historial no muestran la fila.
-- Revisada por Neon y aprobada por el experto. Suite en Windows: 1877 tests de Kotlin, los 34 fallos conocidos, y 1929
-  del webview. Sin probar en Linux.
+  precio conocido (los custom) salen solo los tokens. Cómo se cuenta y qué se midió: `turn-spend.md`, en la rama.
+- **Encenderlo apaga la sugerencia del siguiente mensaje**, y el interruptor lo dice: el CLI suma esa petición al mismo total
+  después del `result` y no se puede separar. Vale desde el siguiente arranque de cada conversación. Descartado:
+  `get_session_cost` (texto redondeado, hasta 50k de error desde 1M) y `get_usage` en cada turno (consulta al servidor de límites).
+- Regla: nunca una cifra inflada. Si algo ajeno puede estar en la cuenta (`/btw`, un turno sin `result`, subagentes de un trabajo
+  sin cerrar, un proceso anterior al interruptor), salen los tokens propios sin precio, o nada en un trabajo de varios turnos.
+- Límites aceptados: el primer turno tras reanudar suele salir sin precio; las conversaciones abiertas del historial no
+  muestran la fila; y un `/btw` que agota sus 11 minutos justo cuando acaba un turno.
+- Revisada tres veces por Neon y aprobada por el experto. Suite de la rama: 1909 tests de Kotlin, 0 fallos en Linux y los 34
+  conocidos en Windows; 2007 del webview.
+- **Falta probar en vivo**, con el zip `0.13.79-fork.3c6b5d6c` y el relay desplegado desde `fork/test`: el interruptor en el IDE y en
+  el teléfono; que la sugerencia desaparece tras el siguiente arranque y vuelve al apagarlo; dos mensajes cortos seguidos
+  («Responde solo: listo»), que antes salían al doble; `/btw` entre turnos y durante uno; y Stop con subagentes. La cuenta en sí se
+  probó con `0.13.79-fork.6859fc6` (2026-12-24) contra los transcripts, antes del interruptor. Suite de la combinación:
+  1984 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 2032 del webview.
+- **Riesgo**: choca con el PR 41 en `case 'prompt'` de `feed/build.ts`, así que no se publica hasta que se resuelva. Se conservan
+  las dos partes: `const closed = closeChanges(closeRevivedAsk(state))` y, debajo, `leftOpen` y `spendBase`. `rerere` lo recuerda.
+  Con el PR 42 no choca.
 - **Riesgo**: con `fix/phone-running-turn` se mezcla sin conflictos, pero el resultado es incorrecto. `withRunningTurn`
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
-  test «says what was spent only when the work began with the turn it holds». Está solo en el merge `c5a066a` de
-  `fork/test`: ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, antes de cerrar el merge:
-  `git show --remerge-diff --format= --binary c5a066a | git apply --index`. De las dos ramas, la que se publique después
-  la lleva en su PR.
-- **Riesgo**: al traer el original choca con `fix/revived-question-answered` en `case 'prompt'` de `feed/build.ts`. Se
-  conservan las dos partes: `const closed = closeChanges(closeRevivedAsk(state))` y, debajo, `leftOpen` y `spendBase`. La
-  combinación, con los cambios de esta rama aún sin commit, pasa los tests del webview (2026-12-24).
-- Zip para probar: `0.13.79-fork.6859fc6` (suite de la combinación: 1974 tests de Kotlin, 0 fallos en Linux y los 34
-  conocidos en Windows, y 2011 del webview).
-- Probada en vivo con ese zip (2026-12-24), comparando la fila con los transcripts: subagentes, tras retroceder, tras volver
-  de la terminal, modelo custom (tokens sin precio) y teléfono (abierto a mitad de un turno; confirmado por el usuario).
-- Con el modo de permisos `auto` la entrada sale mucho mayor que la suma del transcript (518k frente a 141k): `modelUsage`
-  incluye el modelo que revisa cada acción, que no se escribe ahí. Es gasto real: con el mismo mensaje y sin `auto`, las dos
-  cifras coinciden exactamente (medido en 2.1.357). Decírselo al mantenedor, porque sorprende.
-- **Para retomar: `docs/fork/turn-spend-plan.md`** (en `main`), con el fallo de la sugerencia, los pasos acordados y la pregunta
-  para el PR.
-- Antes del PR: un comentario del mantenedor en `resultOutcome` llama «ruido» a los tokens y el precio bajo cada turno.
-  Consultarle primero.
-  En el PR 36 dejó la línea de tiempo desactivada por defecto porque quita ancho al panel.
+  test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
+  `fork/test` (`3c6b5d6c`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 3c6b5d6c -- webview/src/mobile | git apply --index`, y anotar aquí el
+  merge nuevo. De las dos ramas, la que se publique después la lleva en su PR.
+- **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
+  PR 36 dejó la línea de tiempo desactivada por defecto. La pregunta va en la descripción:
+  > Your comment in `resultOutcome` calls tokens and price noise under every turn, so this is off by default, with a switch in
+  > Settings → Appearance. While it is on, the CLI is not asked for the suggested next message: it counts that request into the
+  > same totals, with nothing to tell it apart. Would you take it this way, or would you rather keep it out?
+
+  > In `auto` permission mode the input is much larger than the transcript suggests: the CLI also counts the model that reviews
+  > each action.
+
+  Medido en 2.1.357: 518k con `auto` frente a 141k del transcript; sin `auto`, las dos cifras coinciden.
 
 **`fix/slash-command-title`** — PR 42, abierto con `fbf7f59`: una conversación que empieza con «/comando argumentos» no recibía título.
 - Causa: `generate_session_title` con `persist: true` y una descripción que empieza por `/` devuelve `title: null`, enseguida y
@@ -579,7 +584,7 @@ git merge --no-edit fix/restore-tab-first-turn
 git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/revived-question-answered
 git merge --no-edit fix/slash-command-title
-git merge --no-commit feat/turn-spend   # sin conflictos, pero lleva una corrección a mano: ver su «Riesgo»
+git merge --no-commit feat/turn-spend   # choca con el PR 41 y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
 ```
@@ -634,7 +639,6 @@ nueva se anota aquí en el mismo commit que la introduce.
 |---|---|
 | `.claude/rules/repo-workflow.md` | Este archivo |
 | `scripts/fork-release.sh` | Compilación local del plugin (abajo) |
-| `docs/fork/` | Planes pendientes de nuestras ramas; no van en ningún PR |
 
 ## Compilar un release local para probarlo
 
