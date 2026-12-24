@@ -108,7 +108,7 @@ done
 1. **Sin commits compartidos** con otra rama nuestra: `comm` no imprime nada. Si imprime alguno, la rama arrastra otro
    cambio y hay que rehacerla desde el original.
 2. **Las pruebas pasan en la rama sola**, no solo en `fork/test`: ahí un cambio puede funcionar gracias a otra rama. La
-   suite completa de Kotlin y la del webview, en su propio worktree; son los números de la línea `Tested:`.
+   suite completa de Kotlin y la del webview, en su propio worktree; son los números del apartado `Tested`.
 3. **Si depende de otro cambio, no se publica** hasta que el mantenedor integre ese otro.
 4. **El PR sale limpio.** Todo choque se le cuenta al usuario; si impide publicar depende de con qué sea:
    - con `upstream/main`: **impide**. Se trae el original a la rama (`git merge upstream/main`), se resuelve y se repiten
@@ -131,11 +131,7 @@ done
 3. Con el árbol limpio y la rama subida, la «Comprobación antes de abrir un PR» (arriba).
 4. **El PR en el original no se publica sin aprobación explícita del usuario en esa conversación**: preparar
    título y descripción, mostrarlos y esperar el «sí». Un «procede» anterior o genérico no cuenta.
-5. Formato: el de los PR de terceros que el mantenedor integró hechos con Claude (#23, #24, #22):
-   - título `fix(área): ...` / `feat(área): ...` en inglés, que describa el comportamiento;
-   - descripción corta: problema con un ejemplo concreto, qué se cambió y dónde, una línea `Tested:` con los
-     números reales (tsc, vitest, tests de Kotlin) y lo que **no** se probó (p. ej. «not clicked through in a
-     running IDE»);
+5. Formato: el de «Estructura de un PR» (abajo). Además:
    - **no se dice que el PR es independiente de otro**, ni se mencionan nuestra cola o nuestras reglas: es lo normal y
      al mantenedor no le aporta nada. Otro PR se cita solo si le afecta: si este depende de él o chocan al integrarlos;
    - commits **sin** `Co-Authored-By` (ver «Mensajes de commit») y la descripción del PR terminada en
@@ -168,6 +164,52 @@ done
    git push origin --delete fix/algo
    ```
    Su entrada sale de la cola y de «Contexto para retomar» en el mismo commit.
+
+## Estructura de un PR
+
+El original no tiene plantilla ni guía de contribución: la referencia son los PR que el mantenedor integró, nuestros y de
+otros (revisados el 2026-12-24).
+
+- **Título**, en inglés: `fix(área): ...` o `feat(área): ...`, con el comportamiento que cambia y no el código tocado. En
+  minúscula tras los dos puntos y sin punto final. El área es una de las que ya usa el original (`feed`, `tabs`, `session`,
+  `remote`, `models`, `history`, `voice`...).
+- **Descripción**, en inglés sencillo y siempre con los mismos apartados, también en un cambio pequeño. De los PR
+  integrados llevan apartados con título, con estos nombres u otros parecidos, 10 de los 16 de colaboradores y 4 de los 5
+  nuestros. Unas 100-300 palabras si el cambio es pequeño, y hasta 600 si es
+  grande o corrige varios fallos relacionados (#38, #32, #29).
+
+```
+## Problem
+
+<Qué falla, con un ejemplo concreto, y qué ve la persona. Después, la causa.>
+
+## Fix
+
+- **<Comportamiento nuevo>** (`archivo`): <qué hacía antes y qué hace ahora>.
+- **Notes**: `.claude/rules/<nota>.md`.
+
+## Limits
+
+- <Lo que queda fuera o sin resolver. Si no hay nada, se quita el apartado.>
+
+## Tested
+
+- <Tests nuevos, y cuáles fallan sin el cambio.>
+- <Suites completas, con cifras por sistema.>
+- <Qué se probó en un IDE en marcha y en el teléfono.>
+- <Qué no se probó.>
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+En una función nueva, `## Summary` y `## How it works` en lugar de `Problem` y `Fix` (#36).
+
+- **Cifras reales y de la rama sola.** Los 34 fallos de Windows se dicen: «on Windows 34 fail, all in classes this change does
+  not touch».
+- **Lo no probado se dice siempre** (macOS, Linux en un IDE, el teléfono). Si la prueba en vivo fue con un zip de `fork/test`, se
+  dice que la compilación llevaba otros cambios, como en el #37.
+- **Si toca el cliente del teléfono**, se dice que necesita desplegar el relay; si no lo toca, también (#32).
+- **Con un cambio visual**, una captura (#36).
 
 ## Un PR abierto a la vez
 
