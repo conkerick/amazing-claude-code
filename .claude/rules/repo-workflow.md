@@ -229,15 +229,15 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abiertos ahora: el PR 43 y, como excepción aprobada por el usuario (2026-12-26), el PR 44. No se publica otro hasta que se
-resuelvan.
+Abiertos ahora: el PR 43 y, como excepciones aprobadas por el usuario (2026-12-26), los PR 44 y 45. No se publica otro hasta que
+se resuelvan.
 
 Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| 1 | `fix/webview-freeze` | **Siguiente PR**, cuando se resuelvan el 43 y el 44. Validada: si `cef_server` deja de responder, el panel congela el IDE entero |
-| 2 | `fix/command-behind-text` | Validada y al día con el original, en espera del PR: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
+| 1 | `fix/webview-freeze` | **PR 45 abierto** (2026-12-26): si `cef_server` deja de responder, el panel congela el IDE entero |
+| 2 | `fix/command-behind-text` | **Siguiente PR**, cuando se resuelvan los abiertos. Validada y al día con el original: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 3 | `fix/markdown-file-links` | **PR 44 abierto** (2026-12-26): un enlace Markdown a un archivo se ve con corchetes y ruta, y no se puede pulsar |
 | 4 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
 | 5 | `fix/phone-running-turn` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
@@ -274,7 +274,7 @@ Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos 
 de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
 
-**`fix/webview-freeze`** — validada (`2e597f7e`), siguiente PR: si `cef_server` deja de responder, el panel congela el IDE entero.
+**`fix/webview-freeze`** — PR 45, abierto con `2e597f7e`: si `cef_server` deja de responder, el panel congela el IDE entero.
 Probada en vivo y aprobada por el usuario.
 - Causa: antes de cada lote, `WebviewHost.deliver` pedía la dirección de la página al navegador (`getURL`), que espera respuesta sin
   plazo, con el candado de `WebviewLifetime` tomado. Detrás quedaban todos los envíos y, al volver a la ventana, el EDT.
@@ -298,7 +298,8 @@ Probada en vivo y aprobada por el usuario.
 - Para repetirla: `build/freeze/sus.ps1 -action suspend -id <PID>` sobre el `cef_server` sin `--type=`, y luego `-action resume`. En
   `build/freeze` están también las pruebas con un `cef_server` real en una JVM (`LiveFreezeTest.kt`, `LivePanelTest.kt` y sus `.sh`;
   locales, sin versionar). En WSL, JCEF necesita además las bibliotecas de `~/cwi-linux/freeze-libs`.
-- Falta la captura del aviso para la descripción. Borrador en `build/pr-webview-freeze.md` (local, sin versionar).
+- Captura del aviso para la descripción: `build/pr-freeze-notice.png` (local, sin versionar). Se sube desde el navegador: `gh` no
+  sube imágenes.
 
 **`fix/markdown-file-links`** — PR 44, abierto con `930b3a88`: `[el plan](docs/plan.md#pasos)` se veía literal y no se podía
 pulsar. Probada en vivo y aprobada por el usuario.
