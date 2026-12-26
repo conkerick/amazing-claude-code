@@ -1,4 +1,4 @@
-import type { AgentEvent, ShellMessage, ToolUseResult } from '../protocol'
+import type { AgentEvent, AgentModelUsage, AgentUsage, ShellMessage, ToolUseResult } from '../protocol'
 import type { Checkpoint, Scenario, ScenarioStep } from './types'
 
 export const SESSION = 'main'
@@ -283,4 +283,24 @@ export const turnResult = (durationMs: number): ScenarioStep =>
     total_cost_usd: 0.01,
     session_id: 'demo-session',
     usage: { input_tokens: 1200, output_tokens: 260, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+  })
+
+/**
+ * A turn's end with the conversation's running totals beside it, the way the CLI sends them - what the price
+ * on the row is counted from (see feed/turnSpend.ts). `modelUsage` grows from turn to turn; `usage` does not.
+ */
+export const turnSpent = (
+  durationMs: number,
+  usage: AgentUsage,
+  modelUsage: Record<string, AgentModelUsage>,
+): ScenarioStep =>
+  agent({
+    type: 'result',
+    subtype: 'success',
+    duration_ms: durationMs,
+    // Several steps: `usage` is their sum, and the context meter must not take it for the window.
+    num_turns: 6,
+    session_id: 'demo-session',
+    usage,
+    modelUsage,
   })

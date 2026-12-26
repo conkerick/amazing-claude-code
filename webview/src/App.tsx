@@ -71,6 +71,7 @@ import {
 } from './components/SideMenu'
 import { KeysScreen } from './components/KeysScreen'
 import { Language } from './components/Language'
+import { TurnSpendContext } from './hooks/useTurnSpend'
 import { LocaleProvider, activeLocale, nativeName, useDict } from './i18n'
 import type { Dict } from './i18n/en'
 import { StatisticsTab, type StatisticsView } from './components/stats/StatisticsTab'
@@ -861,6 +862,8 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
   const [spellcheck, setSpellcheckState] = useState(true)
   /** Whether the feed has its timeline (see ConversationTimeline.tsx). Off until the IDE says otherwise. */
   const [timeline, setTimelineState] = useState(false)
+  /** Whether a finished turn says what it spent (see feed/turnSpend.ts). Off until the IDE says otherwise. */
+  const [turnSpend, setTurnSpendState] = useState(false)
   /**
    * What the editor beside the panel shows right now - the file in front of the person and the lines
    * selected in it. Null with no text editor open, and always in the harness until a scenario says otherwise.
@@ -2722,6 +2725,11 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
             setTimelineState(message.on)
             break
 
+          // Whether a finished turn says what it spent - flipped here or in another window.
+          case 'turnSpend':
+            setTurnSpendState(message.on)
+            break
+
           // The usage statistics' question, answered here or in any other IDE on the machine.
           case 'usageStats':
             setUsageStatsState({ consent: message.consent, lastSent: message.lastSent })
@@ -3048,7 +3056,7 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
           case 'agent':
             feed({
               session: message.sessionId,
-              action: { kind: 'agent', event: message.event, replay: message.replay },
+              action: { kind: 'agent', event: message.event, replay: message.replay, suggestions: message.suggestions },
             })
             // The conversation has been wiped: the command output that never made it to the agent has
             // nothing to do with the new conversation - it leaves along with the feed. Together with what
@@ -3147,6 +3155,14 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
            */
           case 'processReplaced':
             feed({ session: message.sessionId, action: { kind: 'processReplaced' } })
+            break
+
+          case 'processStarted':
+            feed({ session: message.sessionId, action: { kind: 'processStarted', continued: message.continued } })
+            break
+
+          case 'spentAside':
+            feed({ session: message.sessionId, action: { kind: 'spentAside' } })
             break
 
           case 'picked':
@@ -4102,6 +4118,12 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
   const setTimeline = useCallback((on: boolean) => {
     send({ type: 'setTimeline', on })
     setTimelineState(on)
+  }, [])
+
+  /** Whether a finished turn says what it spent - applied here at once, and every window is told. */
+  const setTurnSpend = useCallback((on: boolean) => {
+    send({ type: 'setTurnSpend', on })
+    setTurnSpendState(on)
   }, [])
 
   /**
@@ -6918,6 +6940,7 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
     <MissingFilesContext.Provider value={missingFiles}>
     <AgentTranscriptContext.Provider value={transcripts}>
     <OpenAgentContext.Provider value={openAgent}>
+    <TurnSpendContext.Provider value={turnSpend}>
     <div
       className={s.panel}
       ref={setPanelNode}
@@ -7776,6 +7799,8 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
             onTheme={setTheme}
             timeline={timeline}
             onTimeline={setTimeline}
+            turnSpend={turnSpend}
+            onTurnSpend={setTurnSpend}
           />
         ) : null}
 
@@ -7932,6 +7957,7 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
         />
       ) : null}
     </div>
+    </TurnSpendContext.Provider>
     </OpenAgentContext.Provider>
     </AgentTranscriptContext.Provider>
     </MissingFilesContext.Provider>

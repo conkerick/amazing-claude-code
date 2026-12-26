@@ -192,10 +192,12 @@ internal class ClaudeSession(
     /**
      * Whether the CLI guesses this conversation's next message (see ClaudeLaunch.PROMPT_SUGGESTIONS_FLAG).
      *
-     * True for a tab: the guess waits as gray text in its empty field. False for a scenario's head and
-     * cards - nobody types there, and a guess is one more request after every turn.
+     * True for a tab: the guess waits as gray text in its empty field - unless what a turn spent is shown,
+     * which a guess would spoil (see ClaudePreferences.turnSpend). False for a scenario's head and cards -
+     * nobody types there, and a guess is one more request after every turn. Asked at every launch, so a
+     * switch flipped under a sleeping conversation is obeyed when it wakes.
      */
-    private val suggestionsWanted: Boolean = true,
+    private val suggestionsWanted: () -> Boolean = { !ClaudePreferences.turnSpend },
     /**
      * Which of Claude Code's settings layers this project's conversations load - see [SettingSources].
      *
@@ -218,8 +220,11 @@ internal class ClaudeSession(
      * A process of this conversation has just come up. Whatever the previous one's mods had put on the
      * screens went with it - a process that is replaced rather than stopped reports no finish (see
      * processTerminated) - so this is the moment that state is let go of (see ModLines).
+     *
+     * [continued] - it was launched over a conversation already written, its own or a fork's source, and may
+     * go on counting from that one's totals rather than from zero.
      */
-    private val onProcessStarted: () -> Unit = {},
+    private val onProcessStarted: (continued: Boolean) -> Unit = {},
     /**
      * Whether [conversationId] is held by a terminal - one the panel opened for it, or a live process somebody
      * else started over the same transcript - so that no process of this conversation may come up now (see
@@ -265,6 +270,14 @@ internal class ClaudeSession(
      */
     @Volatile
     private var busy = false
+
+    /**
+     * Whether the process up now was asked for guesses at the next message: it counts what each one cost into its
+     * totals after the turn's result, which is what the hub marks that result with (see feed/turnSpend.ts).
+     */
+    @Volatile
+    var suggesting = false
+        private set
 
     /** Whether the process's death is our own request rather than a crash. */
     @Volatile
@@ -339,6 +352,9 @@ internal class ClaudeSession(
      * way would stand on screen as "thinking" for the ten minutes it is given.
      */
     private val asides = ConcurrentHashMap<String, Aside>()
+
+    /** Whether a side question is still out - the CLI may have counted its cost already (see ClaudeSessionHub.noteAsideSpent). */
+    val asking: Boolean get() = asides.isNotEmpty()
 
     private class Aside(
         val controlId: String,
@@ -2099,6 +2115,9 @@ internal class ClaudeSession(
         // [rememberConversation]).
         continuing = resumed
 
+        val suggestions = suggestionsWanted() &&
+            ClaudeExecutable.supportsFlag(executable, ClaudeLaunch.PROMPT_SUGGESTIONS_FLAG)
+
         val commandLine = GeneralCommandLine(executable.absolutePath)
             .withParameters(
                 ClaudeLaunch.arguments(
@@ -2114,8 +2133,7 @@ internal class ClaudeSession(
                     briefing = briefing,
                     settingSources = passedSources,
                     forkAt = fork.at,
-                    promptSuggestions = suggestionsWanted &&
-                        ClaudeExecutable.supportsFlag(executable, ClaudeLaunch.PROMPT_SUGGESTIONS_FLAG),
+                    promptSuggestions = suggestions,
                 ),
             )
             .withWorkingDirectory(workingDirectory?.let { Path.of(it) })
@@ -2139,7 +2157,7 @@ internal class ClaudeSession(
             }
             .getOrNull() ?: return null
 
-        return adopt(process)
+        return adopt(process, suggestions)
     }
 
     /**
@@ -2147,7 +2165,8 @@ internal class ClaudeSession(
      * so that the tests can hand it a process of their own (see AgentPipesTest) - the reading is the same one, and
      * the reading is what they check.
      */
-    internal fun adopt(process: OSProcessHandler): OSProcessHandler {
+    internal fun adopt(process: OSProcessHandler, suggestions: Boolean = false): OSProcessHandler {
+        suggesting = suggestions
         // What the process says is handled on a thread of its own, never on the one reading it (see [Reading]).
         val output = Reading(process)
 
@@ -2166,7 +2185,7 @@ internal class ClaudeSession(
         )
 
         runCatching { process.process.pid() }.getOrNull()?.let(raised::add)
-        onProcessStarted()
+        onProcessStarted(continuing != null || forkLaunched?.at != null)
         startedAt = System.currentTimeMillis()
         announcedOnce = false
         namedAs = null

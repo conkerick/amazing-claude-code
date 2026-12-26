@@ -180,6 +180,8 @@ export const fr: Dict = {
     conversation: 'CONVERSATION',
     timeline: 'Afficher la frise de la conversation',
     timelineHint: 'Un point pour chacun de vos messages, à gauche du fil',
+    turnSpend: 'Afficher ce que chaque tour a consommé',
+    turnSpendHint: 'Tokens et prix estimé à côté du temps. Tant que c’est activé, Claude ne suggère pas votre prochain message : la suggestion coûte une requête à part et fausserait les chiffres. Chaque conversation l’applique à son prochain démarrage',
   },
 
   restoreTabs: {

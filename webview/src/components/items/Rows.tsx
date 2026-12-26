@@ -3,9 +3,10 @@ import { LinkedText } from './LinkedText'
 import { modelLabel } from '../../catalog'
 import { compactProgress } from '../../feed/compact'
 import { plainLine } from '../../feed/markdown'
-import { formatTokens } from '../../feed/build'
+import { formatSpend, formatTokens } from '../../feed/build'
 import { limitWindowName } from '../../feed/usage'
 import { carryOnShown } from '../../feed/carryOn'
+import { useTurnSpend } from '../../hooks/useTurnSpend'
 import { fastReasonText } from '../../feed/fastMode'
 import { useNow } from '../../hooks/useNow'
 import { useT } from '../../i18n'
@@ -303,7 +304,10 @@ export const MetaRow = ({ item }: { item: MetaItem }) => {
           : t.feed.result.worked(item.outcome.duration)
     : ''
 
-  return <div className={s.meta}>{text ? <span>{text}</span> : null}</div>
+  const spendShown = useTurnSpend()
+  const line = [text, spendShown && item.spend ? formatSpend(item.spend) : ''].filter(Boolean).join(' · ')
+
+  return <div className={s.meta}>{line ? <span>{line}</span> : null}</div>
 }
 
 /**

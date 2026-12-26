@@ -59,7 +59,7 @@ internal class ClaudeSessions(
      */
     private val onAccountOutranked: (sessionId: String, names: List<String>) -> Unit = { _, _ -> },
     /** A process of this conversation has just come up - see ClaudeSession.onProcessStarted. */
-    private val onProcessStarted: (sessionId: String) -> Unit = {},
+    private val onProcessStarted: (sessionId: String, continued: Boolean) -> Unit = { _, _ -> },
     /**
      * A conversation has just been born, and this is the effort it was born with.
      *
@@ -1437,9 +1437,9 @@ internal class ClaudeSessions(
             onConversationBorn = { if (current()) onConversationBorn(sessionId) },
             settingSources = settingSources,
             onAccountOutranked = { names -> onAccountOutranked(sessionId, names) },
-            onProcessStarted = {
+            onProcessStarted = { continued ->
                 slot[0]?.ownPids?.let { tabPids.getOrPut(sessionId) { ConcurrentHashMap.newKeySet() }.addAll(it) }
-                if (current()) onProcessStarted(sessionId)
+                if (current()) onProcessStarted(sessionId, continued)
             },
             heldElsewhere = { conversationId, own -> heldElsewhere(sessionId, conversationId, own + ownPids(sessionId)) },
         ).also { slot[0] = it }

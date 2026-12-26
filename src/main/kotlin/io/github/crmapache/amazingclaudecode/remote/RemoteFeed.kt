@@ -619,6 +619,7 @@ internal object RemoteFeed {
         FILES,
         LOCALE,
         CALM_COLORS,
+        TURN_SPEND,
         CUSTOM_MODELS,
         MCP_SERVERS,
         "mcpActionResult",
@@ -674,6 +675,9 @@ internal object RemoteFeed {
      * nothing about the machine it came from.
      */
     private const val CALM_COLORS = "calmColors"
+
+    /** Whether a turn says what it spent: a yes or a no, drawn by the feed the phone shares with the desk. */
+    private const val TURN_SPEND = "turnSpend"
 
     /**
      * The models added by hand at the desk (see CustomModels.tsx), so the sheet on the phone offers the

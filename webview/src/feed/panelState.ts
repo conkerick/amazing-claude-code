@@ -1,6 +1,7 @@
 import type { FastModeReport } from './fastMode'
 import type { SavedPin } from './pins'
 import { NO_UNLOADED, type UnloadedPrompt } from './timeline'
+import type { SpendTotals } from './turnSpend'
 import type {
   AgentEvent,
   AgentStatus,
@@ -296,6 +297,16 @@ export interface PanelState {
   /** When the current wait for a person's decision began - undefined when we are not waiting. */
   waitStartedAt?: number
   /**
+   * The CLI's running totals as the last turn left them - what the next turn's are measured from (see
+   * feed/turnSpend.ts). Undefined when there is no telling where the count stands.
+   */
+  spendTotals?: SpendTotals
+  /**
+   * The same totals at the start of the stint: what the row closing the whole work is measured from. `lost` once
+   * a turn of it could not be counted - the figures of the turns left would pass for the whole work's.
+   */
+  stintSpendTotals?: SpendTotals | 'lost'
+  /**
    * What was written while the agent was busy and will be said the moment it comes free, in order.
    *
    * Part of the conversation rather than of the window that typed it: the IDE holds the queue and fires
@@ -545,7 +556,7 @@ export type PanelAction =
    * replay marks an event of a past conversation's replay rather than a live turn: it lands in the feed
    * the same way but tells nothing about the conversation right now (see 'assistant').
    */
-  | { kind: 'agent'; event: AgentEvent; replay?: boolean }
+  | { kind: 'agent'; event: AgentEvent; replay?: boolean; suggestions?: boolean }
   /**
    * The replay is over - from here on this tab holds a live conversation only. Everything the replay
    * left unfinished is closed here: there is nobody left to wait for its result from (see
@@ -668,6 +679,10 @@ export type PanelAction =
    * subagent, a background command) dies with it, and nothing else would ever say so.
    */
   | { kind: 'processReplaced' }
+  /** A process came up under the tab and counts its totals from a start of its own - see processStarted in protocol.ts. */
+  | { kind: 'processStarted'; continued: boolean }
+  /** A side question was paid for - see spentAside in protocol.ts. */
+  | { kind: 'spentAside' }
   /**
    * The process died on its own. Everything that was "running" would hang like that forever unless it is
    * closed outright and the user told what happened.

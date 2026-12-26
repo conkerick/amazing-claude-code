@@ -5,6 +5,7 @@
  */
 
 import type { CarryOnReason, EditorRef, FileEdit, RevertOutcome } from '../protocol'
+import type { Spend } from './turnSpend'
 import type { WorkflowView } from './workflow'
 
 /**
@@ -702,6 +703,8 @@ export interface MetaItem {
    * know one thing - that this turn was cut short and is not worth a notification.
    */
   outcome?: { state: 'worked' | 'stopped' | 'movedAccount' | 'restarted'; duration: string }
+  /** What it went through, over the same stretch the duration speaks of - when the CLI gave the figures. */
+  spend?: Spend
 }
 
 /**

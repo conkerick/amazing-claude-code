@@ -129,7 +129,7 @@ parallel-tabs. Снимки проекта при совпавших начал�
 - `countedAbove`, `lessAbove`, `promptsBefore`, `replayBoundary` - timeline
 - `case 'terminal'`, `case 'terminalRefused'` - terminal-handoff
 - `TodoWrite`/`TaskCreate`/`TaskUpdate`, `tasksCarried`, `pendingTasks` - task-list
-- `stintElapsed`, `stintOver`, `workGoesOn`, `pendingAgents`, подпись под ответом в `case 'result'` - turn-lifecycle
+- `stintElapsed`, `stintOver`, `workGoesOn`, `pendingAgents`, подпись под ответом в `case 'result'` - turn-lifecycle; `countSpend`, `formatSpend`, `spentUnnamed` - turn-spend
 - контекст из реплея в `case 'result'`, `historyPage`, `windowModel`, `resumed`, `SERVICE_BLOCK`,
   `addReplayedPrompt` - history
 - `taskPrompt`, ветка `Workflow`, `applyTaskProgress`, `ASYNC_AGENT_LAUNCHED` - subagents
@@ -157,7 +157,7 @@ parallel-tabs. Снимки проекта при совпавших начал�
   `PanelState.suggestion`, `suggestionDeclined`, действие `suggestionDismissed` - prompt-suggestions
 - `ClosedReason`, `ToolMeta`, `CompactOutcome`, `DetailNote`, `PermItem.mode`, `LimitItem.window`,
   `MetaItem.stats` («Stopped by you» не переводится) - i18n; `movedAccount` - accounts
-- `CompactItem.startedAt`, `stintStartedAt`, `pausedMs` - turn-lifecycle; `TodoItem.replayed` - history
+- `CompactItem.startedAt`, `stintStartedAt`, `pausedMs` - turn-lifecycle; `spendTotals`, `stintSpendTotals`, `MetaItem.spend` - turn-spend; `TodoItem.replayed` - history
 - `AskItem.historic`/`answered`/`reopened`, `PlanItem.historic` - permissions
 - `PanelState.tasks`, `pendingTasks`, `tasksCarried` - task-list; `pins`, `savedPins`, `pinsKnown` - pins;
   `promptsAbove` - timeline

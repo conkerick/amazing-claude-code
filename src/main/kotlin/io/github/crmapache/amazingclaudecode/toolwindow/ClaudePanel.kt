@@ -832,6 +832,12 @@ internal class ClaudePanel(
                 ClaudePanels.everyPanel { it.timelineChanged() }
             }
 
+            // Whether a turn says what it spent. Told to every hub, like the colours above: a phone follows it too.
+            "setTurnSpend" -> {
+                ClaudePreferences.turnSpend = payload["on"]?.jsonPrimitive?.booleanOrNull == true
+                ClaudeSessionHub.everyHub { it.catalog.sendTurnSpend() }
+            }
+
             // Whether the tabs come back at all. Machine-wide: every project's memory is told, a switch
             // off clears what each of them keeps on disk, and every window's screen shows the new answer.
             "setRestoreTabs" -> {

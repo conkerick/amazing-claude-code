@@ -16,7 +16,7 @@ import { ChoiceList, ChoiceOption } from './Choices'
 import s from './sideMenu.module.css'
 
 /**
- * How the panel looks: its text size, its font, its theme and whether the feed has its timeline.
+ * How the panel looks: its text size, its font, its theme, and what the feed has beside the conversation itself.
  *
  * The size stands first, and for a reason of geometry rather than importance: it is applied by zooming the
  * whole page (see IdeTypography.kt), this screen included, and a control moves under the pointer by as
@@ -40,6 +40,8 @@ export const Appearance = ({
   onTheme,
   timeline,
   onTimeline,
+  turnSpend,
+  onTurnSpend,
 }: {
   t: Dict
   size: TextSize
@@ -56,6 +58,9 @@ export const Appearance = ({
   /** Whether the feed has its timeline (see ConversationTimeline). */
   timeline: boolean
   onTimeline: (on: boolean) => void
+  /** Whether a finished turn says what it spent (see feed/turnSpend.ts). */
+  turnSpend: boolean
+  onTurnSpend: (on: boolean) => void
 }) => {
   const following = size.chosen === TEXT_SIZE_FOLLOW
   const drawn = drawnSize(size)
@@ -170,20 +175,39 @@ export const Appearance = ({
 
       <span className={`${s.screenLabel} ${s.listLabel} ${s.listLabelNext}`}>{t.appearance.conversation}</span>
 
-      {/* A switch rather than two rows with a tick: there is nothing to choose between, only something to have
-          or not to have. */}
-      <button type="button" className={s.switchRow} onClick={() => onTimeline(!timeline)} aria-pressed={timeline}>
-        <span className={s.switchText}>
-          <span className={s.switchLabel}>{t.appearance.timeline}</span>
-          <span className={s.switchHint}>{t.appearance.timelineHint}</span>
-        </span>
-        <span className={`${s.switchTrack} ${timeline ? s.switchTrackOn : ''}`}>
-          <span className={`${s.switchKnob} ${timeline ? s.switchKnobOn : ''}`} />
-        </span>
-      </button>
+      <div className={s.indicatorList}>
+        <SwitchRow label={t.appearance.timeline} hint={t.appearance.timelineHint} on={timeline} onSwitch={onTimeline} />
+        <SwitchRow label={t.appearance.turnSpend} hint={t.appearance.turnSpendHint} on={turnSpend} onSwitch={onTurnSpend} />
+      </div>
     </div>
   )
 }
+
+/**
+ * A switch rather than two rows with a tick: there is nothing to choose between, only something to have or not
+ * to have.
+ */
+const SwitchRow = ({
+  label,
+  hint,
+  on,
+  onSwitch,
+}: {
+  label: string
+  hint: string
+  on: boolean
+  onSwitch: (on: boolean) => void
+}) => (
+  <button type="button" className={s.switchRow} onClick={() => onSwitch(!on)} aria-pressed={on}>
+    <span className={s.switchText}>
+      <span className={s.switchLabel}>{label}</span>
+      <span className={s.switchHint}>{hint}</span>
+    </span>
+    <span className={`${s.switchTrack} ${on ? s.switchTrackOn : ''}`}>
+      <span className={`${s.switchKnob} ${on ? s.switchKnobOn : ''}`} />
+    </span>
+  </button>
+)
 
 /** The value beside the row in the settings list: the theme's word and the size drawn - "Auto · 13 pt". */
 export const appearanceSummary = (t: Dict, theme: ThemeChoice, size: TextSize): string => {

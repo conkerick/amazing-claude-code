@@ -18,6 +18,7 @@ import { applyFact, customModelsOf, emptyFacts, factsFor, isFact, liveRunsOf, ty
 import { shelfHome, type RepositoryChoice, type ShelfChoice } from './scenarios'
 import { CALM_VIVID_FULL } from '../calmColors'
 import { useCalmColors } from '../hooks/useCalmColors'
+import { TurnSpendContext } from '../hooks/useTurnSpend'
 import { LocaleProvider, activeLocale, useT } from '../i18n'
 import { RemoteClock } from './clock'
 import {
@@ -3142,7 +3143,7 @@ export const App = () => {
 
   return (
     <LocaleProvider locale={locale}>
-      {body}
+      <TurnSpendContext.Provider value={turnSpendOf(facts, screen)}>{body}</TurnSpendContext.Provider>
 
       {drawer && (
         <Drawer
@@ -3491,6 +3492,9 @@ const vividOf = (facts: Record<string, ProjectFacts>, screen: Screen): number | 
   return facts[key]?.calmVivid ?? Object.values(facts).find((fact) => fact.calmVivid !== undefined)?.calmVivid
 }
 
+/** Whether turns say what they spent - the word of the machine whose conversation is on screen, and no other's. */
+const turnSpendOf = (facts: Record<string, ProjectFacts>, screen: Screen): boolean =>
+  'agentId' in screen && facts[projectId(screen.agentId, screen.projectKey)]?.turnSpend === true
 
 /** Where the put-away conversations are remembered on this device - see the note on the state. */
 const HIDDEN_KEY = 'hiddenChats'

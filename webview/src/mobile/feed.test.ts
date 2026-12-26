@@ -47,6 +47,17 @@ const assistant = (text: string, uuid?: string): ShellMessage =>
   })
 
 describe('the phone building a conversation', () => {
+  // The word that a guess will follow this result (see feed/turnSpend.ts): lost on the way, the guess would be
+  // charged to the next turn here and nowhere else.
+  it('hands on what the IDE says of a result', () => {
+    const usage = { input_tokens: 2, output_tokens: 50 }
+    const modelUsage = { 'claude-opus-5-6': { inputTokens: 2, outputTokens: 50, costUSD: 1 } }
+    const event = { type: 'result' as const, subtype: 'success', usage, modelUsage }
+
+    expect(apply([message({ type: 'agent', sessionId: 'main', event })]).state.spendTotals).toBeDefined()
+    expect(apply([message({ type: 'agent', sessionId: 'main', event, suggestions: true })]).state.spendTotals).toBeUndefined()
+  })
+
   it('remembers the number to come back with', () => {
     const feed = apply([
       message({ type: 'status', sessionId: 'main', state: 'running', seq: 7 }),
@@ -1010,6 +1021,45 @@ describe('the phone building a conversation', () => {
 
       expect(feed.state.turnStartedAt).toBe(THERE - 5 * MINUTE)
       expect(feed.state.stintStartedAt).toBe(THERE - 30 * MINUTE)
+    })
+
+    /**
+     * The row that closes the work names its whole time, and what was spent before the cut is not in the
+     * tail: the last turn's figures beside that time would be a lie about the work (see countSpend in
+     * feed/build.ts). Work that began with the turn itself is counted as ever.
+     */
+    it('says what was spent only when the work began with the turn it holds', () => {
+      const spent = (seq: number, at: number, output: number): ShellMessage =>
+        message({
+          type: 'agent',
+          sessionId: 'main',
+          event: {
+            type: 'result',
+            subtype: 'success',
+            result: 'Done.',
+            num_turns: 3,
+            duration_ms: 1000,
+            usage: { input_tokens: 10, output_tokens: 5 },
+            modelUsage: { opus: { inputTokens: output * 10, outputTokens: output, costUSD: output / 1000, costBasis: 'list' } },
+          },
+          seq,
+          at,
+        })
+      const tail = [
+        spent(50, THERE - 12 * MINUTE, 100),
+        status('idle', 51, THERE - 10 * MINUTE),
+        status('running', 52, THERE - 5 * MINUTE),
+      ]
+      const lastRow = (workingSince: number) => {
+        const feed = restore(tail, { upTo: 52, runningSeq: 52, runningSince: THERE - 5 * MINUTE, workingSince })
+        const ended = applyMessage(feed, spent(53, THERE, 300), THERE)
+
+        return ended.state.items.filter((item) => item.kind === 'meta').at(-1)
+      }
+
+      expect(lastRow(THERE - 30 * MINUTE)).toMatchObject({ outcome: { duration: '30m 00s' } })
+      expect(lastRow(THERE - 30 * MINUTE)?.spend).toBeUndefined()
+      expect(lastRow(THERE - 5 * MINUTE)?.spend).toMatchObject({ output: 200 })
     })
 
     /** A new request is a new count, whatever the work before it left running. */

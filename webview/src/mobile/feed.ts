@@ -164,7 +164,8 @@ const withRunningTurn = (state: PanelState, turn: RunningTurn, promptAt: number 
   const from = running.stintStartedAt
   if (from !== undefined && from <= floor) return running
 
-  return { ...running, stintStartedAt: floor }
+  // The work began before anything held here, so what it spent cannot be told (see countSpend in feed/build.ts).
+  return { ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }
 }
 
 /** Every held entry applied in order, with the running turn put back where its opening stands. */
@@ -383,7 +384,7 @@ export const applyMessage = (
     }
 
     case 'agent':
-      return collect({ kind: 'agent', event: message.event, replay: message.replay })
+      return collect({ kind: 'agent', event: message.event, replay: message.replay, suggestions: message.suggestions })
 
     /**
      * A page of older messages. Applied by the shared reducer, boundary and all (see historyPage in
@@ -535,6 +536,12 @@ export const applyMessage = (
      */
     case 'processReplaced':
       return collect({ kind: 'processReplaced' })
+
+    case 'processStarted':
+      return collect({ kind: 'processStarted', continued: message.continued })
+
+    case 'spentAside':
+      return collect({ kind: 'spentAside' })
 
     /*
      * A past conversation opened in the tab has finished replaying, and the IDE says what lies above the
