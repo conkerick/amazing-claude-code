@@ -234,7 +234,7 @@ Cola (actualizar en el mismo commit en que cambia):
 |---|---|---|
 | 1 | `fix/webview-freeze` | **Siguiente PR**, cuando se resuelva el 43. Hecha y revisada, falta validarla en un IDE: si `cef_server` deja de responder, se congela el IDE entero |
 | 2 | `fix/command-behind-text` | Validada y al día con el original, en espera del PR: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
-| 3 | `fix/markdown-file-links` | Hecha y revisada, falta probarla en vivo: un enlace Markdown a un archivo se ve con corchetes y ruta, y no se puede pulsar |
+| 3 | `fix/markdown-file-links` | Validada y probada en vivo, en espera del PR: un enlace Markdown a un archivo se ve con corchetes y ruta, y no se puede pulsar |
 | 4 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
 | 5 | `fix/phone-running-turn` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
 | 6 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
@@ -291,7 +291,8 @@ cuando la rama se integra o se descarta, su entrada se borra: el historial queda
   `--type=`; editar, usar los menús y Alt+Tab; `-action resume`. De ahí sale la captura del aviso para el PR. Borrador en
   `build/pr-webview-freeze.md` (local, sin versionar).
 
-**`fix/markdown-file-links`** — hecha (`44946e12`): `[el plan](docs/plan.md#pasos)` se veía literal y no se podía pulsar.
+**`fix/markdown-file-links`** — validada (`44946e12`): `[el plan](docs/plan.md#pasos)` se veía literal y no se podía pulsar.
+Probada en vivo y aprobada por el usuario; en espera del PR.
 - Causa: `parseInline` (`feed/markdown.ts`) solo aceptaba destinos `http(s)`. Sin ancla, además, el clic pedía la ruta
   `plan](docs/plan.md`. Ya pasa en el original.
 - Hecho: se ve solo el texto, en color de enlace; el clic abre el archivo (`linkRef` en `feed/paths.ts`, `FileLink` en
@@ -307,8 +308,10 @@ cuando la rama se integra o se descarta, su entrada se borra: el historial queda
 - Revisada dos veces por Neon y aprobada por el experto. Suite: 1922 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en
   Windows; 1984 del webview en los dos. Comparada con el parser anterior en 8284 respuestas reales: 330 enlaces más y 14 líneas
   mejor pintadas. Buscados por su ancla 9256 títulos de 274 documentos reales: ningún error.
-- Falta: probarla en un IDE y en el teléfono, y anotarlo en `Tested`. Borrador del PR en `build/pr-markdown-file-links.md`, con las
-  capturas `build/pr-links-before.png` y `build/pr-links-after.png` (locales, sin versionar).
+- Probada en vivo con `0.13.79-fork.7de2685e` (2026-12-26), en PhpStorm 2026.3 en Windows y en el teléfono: el enlace va a su
+  sección, también después de añadir líneas al archivo, y en el teléfono sale solo el texto. Sin probar: un IDE en Linux y macOS.
+- Borrador del PR en `build/pr-markdown-file-links.md`, con las capturas de antes y de ahora `build/pr-links-before.png` y
+  `build/pr-links-after.png` (locales, sin versionar).
 
 **`fix/relay-rate-recovery`** — validada: probada en vivo (relay en la Pi y zip `0.13.73-fork.e2405e0`) y aprobada
 por el usuario (2026-12-16); en espera del PR.
