@@ -236,7 +236,7 @@ Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| 1 | `fix/webview-freeze` | **Siguiente PR**, cuando se resuelvan el 43 y el 44. Hecha y revisada, falta validarla en un IDE: si `cef_server` deja de responder, se congela el IDE entero |
+| 1 | `fix/webview-freeze` | **Siguiente PR**, cuando se resuelvan el 43 y el 44. Validada: si `cef_server` deja de responder, el panel congela el IDE entero |
 | 2 | `fix/command-behind-text` | Validada y al día con el original, en espera del PR: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 3 | `fix/markdown-file-links` | **PR 44 abierto** (2026-12-26): un enlace Markdown a un archivo se ve con corchetes y ruta, y no se puede pulsar |
 | 4 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
@@ -274,7 +274,8 @@ Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos 
 de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
 
-**`fix/webview-freeze`** — hecha (`aaf5486f`), siguiente PR: si `cef_server` deja de responder, se congela el IDE entero.
+**`fix/webview-freeze`** — validada (`2e597f7e`), siguiente PR: si `cef_server` deja de responder, el panel congela el IDE entero.
+Probada en vivo y aprobada por el usuario.
 - Causa: antes de cada lote, `WebviewHost.deliver` pedía la dirección de la página al navegador (`getURL`), que espera respuesta sin
   plazo, con el candado de `WebviewLifetime` tomado. Detrás quedaban todos los envíos y, al volver a la ventana, el EDT.
 - Visto en PhpStorm 2026.3 en Windows (2026-12-25). Ya pasa en el original: `getURL` está desde el primer commit y el candado desde
@@ -285,15 +286,19 @@ cuando la rama se integra o se descarta, su entrada se borra: el historial queda
   navegadores nuevos. Al volver sigue donde estaba. Notas en `browser-loss.md` y `panel-ui.md`.
 - Límites aceptados: un panel abierto en esos primeros 15-20 s aún puede bloquear el EDT, porque la plataforma crea ahí el
   navegador; y una página atascada por su cuenta pone el aviso en todos los paneles.
+- **Lo que no arregla**: con `cef_server` colgado, abrir un Markdown con vista previa congela el IDE, porque su plugin crea un navegador
+  en el EDT. En esa pila no hay código nuestro. Idea sin probar ni decidir: cerrar `cef_server` si además el EDT está bloqueado, lo
+  que lo liberaría a cambio de quedarse sin navegador hasta reiniciar.
 - Descartado: vigilar la llamada en curso (las escrituras no esperan respuesta: con `cef_server` suspendido no detectó nada); un
   acuse por lote; y vigilar una página que se recarga (una que ya no se levanta dejaría el aviso puesto para siempre).
 - Revisada por Neon y aprobada por el experto. Suite: 1930 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows.
-- Probada con un `cef_server` real suspendido, en una JVM de pruebas: `WebviewHost` en Windows (2026.2 y 2026.3) y Linux, y
-  `ClaudePanel` entero, con dos paneles, en Linux. Las pruebas están en `build/freeze` (`LiveFreezeTest.kt`, `LivePanelTest.kt` y sus
-  `.sh`; locales, sin versionar). En WSL, JCEF necesita además las bibliotecas de `~/cwi-linux/freeze-libs`.
-- Falta: validarla en un IDE. Con un panel abierto, `build/freeze/sus.ps1 -action suspend -id <PID>` sobre el `cef_server` sin
-  `--type=`; editar, usar los menús y Alt+Tab; `-action resume`. De ahí sale la captura del aviso para el PR. Borrador en
-  `build/pr-webview-freeze.md` (local, sin versionar).
+- Probada en vivo con `0.13.79-fork.7de2685e` (2026-12-26), en PhpStorm 2026.3 en Windows, con `cef_server` suspendido: cambiar de
+  ventana y abrir código funciona, el aviso sale y se quita solo, y el panel de un proyecto abierto mientras tanto carga al volver.
+  Sin probar: un IDE en Linux, macOS y una sesión de horas.
+- Para repetirla: `build/freeze/sus.ps1 -action suspend -id <PID>` sobre el `cef_server` sin `--type=`, y luego `-action resume`. En
+  `build/freeze` están también las pruebas con un `cef_server` real en una JVM (`LiveFreezeTest.kt`, `LivePanelTest.kt` y sus `.sh`;
+  locales, sin versionar). En WSL, JCEF necesita además las bibliotecas de `~/cwi-linux/freeze-libs`.
+- Falta la captura del aviso para la descripción. Borrador en `build/pr-webview-freeze.md` (local, sin versionar).
 
 **`fix/markdown-file-links`** — PR 44, abierto con `930b3a88`: `[el plan](docs/plan.md#pasos)` se veía literal y no se podía
 pulsar. Probada en vivo y aprobada por el usuario.
