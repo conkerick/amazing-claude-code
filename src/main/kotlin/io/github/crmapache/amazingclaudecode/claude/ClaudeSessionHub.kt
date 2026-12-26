@@ -2142,9 +2142,9 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
      * The setting is asked here as well as by the panel, which already leaves the flag off when it is off:
      * a panel page a version behind would not know the setting exists.
      *
-     * Never with a slash command. It is not a question about code but an order to the conversation, the
-     * terminal attaches nothing to one either, and the CLI tells a command by the text it was sent - a
-     * second block beside "/compact" is not something to find out the hard way that it reads past.
+     * Never with a slash command. It is not a question about code but an order to the conversation, and the
+     * terminal attaches nothing to one either. Its context is what the panel put ahead of it instead (see
+     * PromptDelivery.part).
      */
     private fun editorSeen(withEditor: Boolean, text: String): EditorContext.Snapshot? =
         if (withEditor && ClaudePreferences.shareEditor && !PromptDelivery.isCommand(text)) {
@@ -2200,7 +2200,10 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
         images: List<ImageAttachment>,
         echo: JsonObject?,
         remote: Boolean,
-        /** What the editor showed, as the agent reads it - a block of its own beside the text (see ClaudeSession.userMessage). */
+        /**
+         * What the editor showed, or what stood ahead of a command, as the agent reads it - a block of its own beside
+         * the text (see ClaudeSession.userMessage).
+         */
         context: String?,
         /**
          * Said by the panel rather than by anybody - see [carryOn]. It is not the person writing again, so a
