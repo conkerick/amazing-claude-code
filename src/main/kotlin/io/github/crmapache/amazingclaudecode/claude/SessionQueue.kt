@@ -35,6 +35,9 @@ internal class SessionQueue {
          * What the editor showed when Queue was pressed, as the agent will read it (see EditorContext) - taken
          * then rather than when the message fires: it is what the person was looking at while writing it, and
          * by the time the turn ends they may well be looking at something else.
+         *
+         * A command carries nothing of the editor's; here it has what the panel put ahead of it instead (see
+         * PromptDelivery.part).
          */
         val context: String? = null,
         /** Only into a tab that is there, when it fires as when it was queued - see ClaudeSessionHub.deliverPrompt. */

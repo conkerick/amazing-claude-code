@@ -2143,23 +2143,25 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
     ): Boolean {
         if (text.isBlank()) return true
 
-        val seen = editorSeen(withEditor, text)
+        val parted = PromptDelivery.part(text, quotesOf(echo))
+        val seen = editorSeen(withEditor, parted.text)
+        val context = parted.ahead ?: seen?.let(EditorContext::reminder)
         val running = snapshot(sessionId).get().status == SessionSnapshot.STATUS_RUNNING
         // Into the queue as well while a terminal holds the conversation: raising a process now would be a second
         // writer over its transcript, and the message would be lost to a launch that refuses (see TerminalDesk).
         val held = !running && terminal.holding(sessionId)
-        if (PromptDelivery.waitsForTheTurn(text, running) || held) {
+        if (PromptDelivery.waitsForTheTurn(parted.text, running) || held) {
             // An identifier of our own: the message came as a send rather than as a queued one, so
             // nobody has named it.
             val taken = enqueue(
                 sessionId,
                 SessionQueue.Entry(
                     id = UUID.randomUUID().toString(),
-                    text = text,
+                    text = parted.text,
                     images = images,
                     echo = echoWith(echo, seen),
                     remote = remote,
-                    context = seen?.let(EditorContext::reminder),
+                    context = context,
                     intoOpenTab = intoOpenTab,
                 ),
                 before = null,
@@ -2174,11 +2176,11 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
 
         val said = deliverPrompt(
             sessionId,
-            text,
+            parted.text,
             images,
             echoWith(echo, seen),
             remote,
-            seen?.let(EditorContext::reminder),
+            context,
             intoOpenTab = intoOpenTab,
         )
         if (!said) {
@@ -2200,9 +2202,9 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
      * The setting is asked here as well as by the panel, which already leaves the flag off when it is off:
      * a panel page a version behind would not know the setting exists.
      *
-     * Never with a slash command. It is not a question about code but an order to the conversation, the
-     * terminal attaches nothing to one either, and the CLI tells a command by the text it was sent - a
-     * second block beside "/compact" is not something to find out the hard way that it reads past.
+     * Never with a slash command. It is not a question about code but an order to the conversation, and the
+     * terminal attaches nothing to one either. Its context is what the panel put ahead of it instead (see
+     * PromptDelivery.part).
      */
     private fun editorSeen(withEditor: Boolean, text: String): EditorContext.Snapshot? =
         if (withEditor && ClaudePreferences.shareEditor && !PromptDelivery.isCommand(text)) {
@@ -2210,6 +2212,10 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
         } else {
             null
         }
+
+    /** The quotes a message was written under - its text begins with them (see PromptDelivery.part). */
+    private fun quotesOf(echo: JsonObject?): List<String> =
+        (echo?.get("quotes") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
 
     /**
      * The echo, with what the editor showed beside the rest - the line under the message in the feed, for
@@ -2254,7 +2260,10 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
         images: List<ImageAttachment>,
         echo: JsonObject?,
         remote: Boolean,
-        /** What the editor showed, as the agent reads it - a block of its own beside the text (see ClaudeSession.userMessage). */
+        /**
+         * What the editor showed, or what stood ahead of a command, as the agent reads it - a block of its own beside
+         * the text (see ClaudeSession.userMessage).
+         */
         context: String?,
         /**
          * Said by the panel rather than by anybody - see [carryOn]. It is not the person writing again, so a
@@ -2438,16 +2447,17 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
     ): Boolean {
         if (text.isBlank()) return true
 
-        val seen = editorSeen(withEditor, text)
+        val parted = PromptDelivery.part(text, quotesOf(echo))
+        val seen = editorSeen(withEditor, parted.text)
         return enqueue(
             sessionId,
             SessionQueue.Entry(
                 id = id,
-                text = text,
+                text = parted.text,
                 images = images,
                 echo = echoWith(echo, seen),
                 remote = remote,
-                context = seen?.let(EditorContext::reminder),
+                context = parted.ahead ?: seen?.let(EditorContext::reminder),
             ),
             before,
         )

@@ -96,6 +96,9 @@ export interface ShellRun {
  * a block as "the person went to a terminal and this is what they saw" rather than as a piece of text
  * from itself. No turn of its own is spent on this - the block simply travels ahead of the next
  * message.
+ *
+ * The IDE takes these blocks off again to find a command behind them (see PromptDelivery.part): the tags,
+ * and a line break after each, are changed on both sides or on neither.
  */
 export const shellText = (runs: ShellRun[]): string =>
   runs

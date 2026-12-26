@@ -2413,8 +2413,9 @@ internal class ClaudeSession(
      * wrapped the way the CLI wraps its own notes to the model, each of them leaves it out by itself, and the
      * feed draws it as a line under the message rather than as something said (see feed/editorContext.ts).
      *
-     * A slash command is the other way round: its images go before it. The CLI expands a command only when its
-     * text is the last block of the message and starts with the slash itself (measured on 2.1.357) - with a
+     * A slash command is the other way round: its images go before it, and after them [context], which with a
+     * command is what the panel put ahead of it (see PromptDelivery.part). The CLI expands a command only when
+     * its text is the last block of the message and starts with the slash itself (measured on 2.1.357) - with a
      * picture after it "/deploy" reached the agent as bare text, and the agent answered that it knew no such
      * skill.
      */
@@ -2430,6 +2431,12 @@ internal class ClaudeSession(
                 if (command) {
                     addImages(images)
                 }
+                if (command && context != null) {
+                    addJsonObject {
+                        put("type", "text")
+                        put("text", context)
+                    }
+                }
                 addJsonObject {
                     put("type", "text")
                     put("text", if (command) text.trimStart() else text)
@@ -2439,7 +2446,7 @@ internal class ClaudeSession(
                 if (!command) {
                     addImages(images)
                 }
-                if (context != null) {
+                if (!command && context != null) {
                     addJsonObject {
                         put("type", "text")
                         put("text", context)

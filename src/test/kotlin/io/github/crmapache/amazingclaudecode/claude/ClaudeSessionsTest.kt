@@ -361,6 +361,23 @@ class ClaudeSessionsTest : BasePlatformTestCase() {
         )
     }
 
+    // The CLI expands a command only when its text is the last block, so what stood ahead of it stays ahead;
+    // the editor's note on an ordinary message goes after the person's words.
+    fun testWhatStoodAheadOfACommandGoesBeforeIt() {
+        val sessions = sessions()
+        sessions.setEffort("main", "low", remember = false)
+        val session = sessions.conversation("main")!!
+        val texts = { text: String, context: String ->
+            Json.parseToJsonElement(session.userMessage(text, emptyList(), context, uuid = null))
+                .jsonObject["message"]!!.jsonObject["content"]!!.jsonArray
+                .map { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }
+        }
+
+        assertEquals(listOf("> one", "/fix it"), texts("/fix it", "> one"))
+        assertEquals(listOf("first", "second", "> one", "/fix it"), blocksSent("/fix it", pictures, context = "> one"))
+        assertEquals(listOf("fix it", "note"), texts("fix it", "note"))
+    }
+
     /**
      * A tab whose process is replaced while it says nothing has to announce it all the same.
      *
