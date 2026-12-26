@@ -206,8 +206,11 @@ En una función nueva, `## Summary` y `## How it works` en lugar de `Problem` y 
 
 - **Cifras reales y de la rama sola.** Los 34 fallos de Windows se dicen: «on Windows 34 fail, all in classes this change does
   not touch».
-- **Lo no probado se dice siempre** (macOS, Linux en un IDE, el teléfono). Si la prueba en vivo fue con un zip de `fork/test`, se
-  dice que la compilación llevaba otros cambios, como en el #37.
+- **Lo no probado se dice siempre** (macOS, Linux en un IDE, el teléfono). Que la prueba en vivo fuera con un zip de `fork/test` no
+  se menciona.
+- **Nada ajeno al plugin**: ni nombres de proyectos, archivos, documentos o conversaciones del usuario, tampoco abreviados, ni en la
+  descripción, las capturas, los commits, los tests o los escenarios del harness. Los ejemplos se inventan (`docs/plan.md`), y de una
+  comprobación con datos propios se dan solo las cifras («8284 answers»).
 - **Si toca el cliente del teléfono**, se dice que necesita desplegar el relay; si no lo toca, también (#32).
 - **Con un cambio visual**, una captura (#36).
 
@@ -226,15 +229,16 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abierto ahora: el PR 43. No se publica otro hasta que se resuelva.
+Abiertos ahora: el PR 43 y, como excepción aprobada por el usuario (2026-12-26), el PR 44. No se publica otro hasta que se
+resuelvan.
 
 Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| 1 | `fix/webview-freeze` | **Siguiente PR**, cuando se resuelva el 43. Hecha y revisada, falta validarla en un IDE: si `cef_server` deja de responder, se congela el IDE entero |
+| 1 | `fix/webview-freeze` | **Siguiente PR**, cuando se resuelvan el 43 y el 44. Hecha y revisada, falta validarla en un IDE: si `cef_server` deja de responder, se congela el IDE entero |
 | 2 | `fix/command-behind-text` | Validada y al día con el original, en espera del PR: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
-| 3 | `fix/markdown-file-links` | Validada y probada en vivo, en espera del PR: un enlace Markdown a un archivo se ve con corchetes y ruta, y no se puede pulsar |
+| 3 | `fix/markdown-file-links` | **PR 44 abierto** (2026-12-26): un enlace Markdown a un archivo se ve con corchetes y ruta, y no se puede pulsar |
 | 4 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
 | 5 | `fix/phone-running-turn` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
 | 6 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
@@ -291,8 +295,8 @@ cuando la rama se integra o se descarta, su entrada se borra: el historial queda
   `--type=`; editar, usar los menús y Alt+Tab; `-action resume`. De ahí sale la captura del aviso para el PR. Borrador en
   `build/pr-webview-freeze.md` (local, sin versionar).
 
-**`fix/markdown-file-links`** — validada (`44946e12`): `[el plan](docs/plan.md#pasos)` se veía literal y no se podía pulsar.
-Probada en vivo y aprobada por el usuario; en espera del PR.
+**`fix/markdown-file-links`** — PR 44, abierto con `930b3a88`: `[el plan](docs/plan.md#pasos)` se veía literal y no se podía
+pulsar. Probada en vivo y aprobada por el usuario.
 - Causa: `parseInline` (`feed/markdown.ts`) solo aceptaba destinos `http(s)`. Sin ancla, además, el clic pedía la ruta
   `plan](docs/plan.md`. Ya pasa en el original.
 - Hecho: se ve solo el texto, en color de enlace; el clic abre el archivo (`linkRef` en `feed/paths.ts`, `FileLink` en
@@ -310,8 +314,8 @@ Probada en vivo y aprobada por el usuario; en espera del PR.
   mejor pintadas. Buscados por su ancla 9256 títulos de 274 documentos reales: ningún error.
 - Probada en vivo con `0.13.79-fork.7de2685e` (2026-12-26), en PhpStorm 2026.3 en Windows y en el teléfono: el enlace va a su
   sección, también después de añadir líneas al archivo, y en el teléfono sale solo el texto. Sin probar: un IDE en Linux y macOS.
-- Borrador del PR en `build/pr-markdown-file-links.md`, con las capturas de antes y de ahora `build/pr-links-before.png` y
-  `build/pr-links-after.png` (locales, sin versionar).
+- Capturas de antes y de ahora para la descripción: `build/pr-links-before.png` y `build/pr-links-after.png` (locales, sin
+  versionar). Se suben desde el navegador: `gh` no sube imágenes.
 
 **`fix/relay-rate-recovery`** — validada: probada en vivo (relay en la Pi y zip `0.13.73-fork.e2405e0`) y aprobada
 por el usuario (2026-12-16); en espera del PR.
