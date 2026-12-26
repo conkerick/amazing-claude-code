@@ -226,8 +226,7 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abiertos ahora: los PR 41, 42 y 43, los tres a la vez por excepción aprobada por el usuario (2026-12-24). No se publica otro
-hasta que se resuelvan los tres.
+Abierto ahora: el PR 43. No se publica otro hasta que se resuelva.
 
 Cola (actualizar en el mismo commit en que cambia):
 
@@ -235,32 +234,31 @@ Cola (actualizar en el mismo commit en que cambia):
 |---|---|---|
 | 1 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
 | 2 | `fix/phone-running-turn` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
-| 3 | `fix/revived-question-answered` | **PR 41 abierto** (2026-12-24): una pregunta sin responder no volvía tras reiniciar el IDE si el turno había editado archivos, su respuesta no la cerraba en los demás clientes, y la respuesta a cualquier pregunta no se veía en todas las pantallas |
-| 4 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
-| 5 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
-| 6 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
-| 7 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
-| 8 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
-| 9 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
-| 10 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
-| 11 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
-| 12 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
-| 13 | `fix/tests-on-windows` | **PR 43 abierto** (2026-12-24): 34 tests de Kotlin, 1 del relay y 9 de `usage-service` fallaban en Windows por cómo estaban escritos, no por el plugin |
-| 14 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
-| 15 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
-| 16 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
-| 17 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
-| 18 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
-| 19 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
-| 20 | `fix/command-behind-text` | Validada, en espera del PR; antes hay que traer el original, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
-| 21 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
-| 22 | `feat/turn-spend` | Validada y probada en vivo, en espera del PR, que no sale hasta que se resuelva el PR 41, con el que choca: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
-| 23 | `fix/slash-command-title` | **PR 42 abierto** (2026-12-24): una conversación que empieza con un comando con argumentos se queda sin título, y al retomarla recibe uno ajeno |
-| 24 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
-| 25 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
-| 26 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
-| 27 | `feat/timeline-whole-conversation` | Validada y probada en vivo, en espera del PR: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados, y al pasar el mouse abre una lista numerada con búsqueda |
-| 28 | `fix/interrupted-tool-note` | Sin empezar: al reabrir una conversación, la marca del CLI «[Request interrupted by user for tool use]» sale como un mensaje de la persona |
+| 3 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
+| 4 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
+| 5 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
+| 6 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
+| 7 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
+| 8 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
+| 9 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
+| 10 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
+| 11 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
+| 12 | `fix/tests-on-windows` | **PR 43 abierto** (2026-12-24): 34 tests de Kotlin, 1 del relay y 9 de `usage-service` fallaban en Windows por cómo estaban escritos, no por el plugin |
+| 13 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
+| 14 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
+| 15 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
+| 16 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
+| 17 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
+| 18 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
+| 19 | `fix/command-behind-text` | Validada, en espera del PR; antes hay que traer el original, con el que choca: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
+| 20 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
+| 21 | `feat/turn-spend` | Validada y probada en vivo, en espera del PR; antes hay que traer el original, con el que choca: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
+| 22 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
+| 23 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
+| 24 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
+| 25 | `feat/timeline-whole-conversation` | Validada y probada en vivo, en espera del PR: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados, y al pasar el mouse abre una lista numerada con búsqueda |
+| 26 | `fix/interrupted-tool-note` | Sin empezar: al reabrir una conversación, la marca del CLI «[Request interrupted by user for tool use]» sale como un mensaje de la persona |
+| 27 | `fix/scenario-title` | Sin empezar: al continuar un escenario con un mensaje normal, el título de la conversación se pide con las instrucciones del plugin delante |
 
 ### Contexto para retomar
 
@@ -309,41 +307,6 @@ agente trabajando.
 - `FeedbackReport.panelShape` (`feedback/FeedbackReport.kt`) espera `echo` y `payload.text("status")`, pero el
   hub emite `promptEcho` y `state`: un prompt sale como «promptEcho» sin su longitud y un estado como «status »
   sin decir `running` o `idle`. Visto al diagnosticar `fix/phone-running-turn`. Independiente de las demás.
-
-**`fix/revived-question-answered`** — PR 41, abierto con `3dc55d2`: la pregunta en la que terminó una conversación vuelve activa al
-reabrirla y se cierra en todos los clientes. Sin PR todavía, por decisión del usuario (2026-12-23).
-- Causa del caso visto el 2026-12-23: al acabar la reproducción se añadía la fila de archivos cambiados antes de buscar la
-  pregunta (`revivedAsk`), que ya no era lo último. Pasa en el original desde la lista de archivos cambiados.
-- Hecho en el panel (`feed/build.ts`): la pregunta se busca antes; la cierran un mensaje escrito sin usar la tarjeta
-  (`closeRevivedAsk`) y el resultado de la propia llamada; y el tiempo que la tarjeta estuvo a la vista antes del turno no se
-  le descuenta (`ongoingWait`).
-- Hecho en el IDE (`SessionPermissions`): responderla o cerrarla con la × avisa a todos (`leftoverClosed`) y la respuesta
-  llega al agente una sola vez (`claim`). Nota en `permissions.md`.
-- Revisada dos veces por Neon y aprobada por el experto; las últimas correcciones, solo por el experto. Suite: 1881 tests de
-  Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1905 del webview.
-- Descartado: que la pregunta reviva con otra llamada del mismo mensaje detrás (`TodoWrite`, `Read`). Es raro y pide otro
-  criterio, no excepciones por tipo de fila. Y que reaparezca tras la × sin recargar el panel: se cerró a propósito.
-- Ampliada el 2026-12-24 (`3dc55d2`), para cualquier pregunta y no solo las recuperadas: la respuesta dada en el teléfono no se veía en
-  ninguna pantalla, y la del IDE se perdía al recargar la página. Ahora `askAnswer` lleva `tokens` y el IDE los devuelve a
-  todas con `promptEcho` (`sendPromptEcho`); ninguna pantalla dibuja la suya. Revisada por Neon, aprobada por el experto y
-  probada en el harness. Suite: 1913 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1966 del webview.
-  Descartado de la revisión de Neon: validar los `tokens` en las pantallas con `tokensOf` (borraría el texto de un mensaje
-  cuya imagen recortó el diario).
-- Probada en vivo con `0.13.79-fork.c5a066a` y el relay de `fork/test` (2026-12-24; suite de la combinación: 1979 tests de
-  Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 2013 del webview): respuesta desde el teléfono y desde el IDE,
-  conversación reabierta, reinicio con la pregunta sin responder tras un Write, y subagentes. Visto en los transcripts: la
-  respuesta llega una vez.
-- Para probar el reinicio, pedir Write y no Bash: lo hecho con Bash no sale en la lista de archivos tras reiniciar (es así
-  en el original), y sin lista no se prueba el fallo.
-- Al reanudar una pregunta sin responder, el CLI anota por ella un resultado de «interrumpida», pero solo cuando se envía el
-  mensaje siguiente (medido en 2.1.357): reiniciar otra vez sin contestar no la pierde.
-- `ongoingWait` está aparte, y no en la línea `waitStartedAt` de `case 'status'`, para no chocar con `feat/turn-spend`.
-- Al día con el original (merge `e6eb723`): el PR 36 añadió `countedAbove` a la misma línea de `replayFinished`; se conservan
-  los dos. Suite tras el merge: 1908 tests de Kotlin sin fallos en Linux y 1964 del webview; en Windows solo las clases
-  afectadas.
-- La ×, escribir un mensaje sin usar la tarjeta y el cronómetro se probaron con `0.13.79-fork.ffc50dd` (2026-12-23), antes de
-  ese merge.
-- El teléfono decide por su cuenta si la pregunta sigue activa: necesita el relay desplegado con esta rama, no solo el zip.
 
 **`fix/phone-paused-time`** — el tiempo trabajado del teléfono incluye las esperas por decisiones.
 - Causa: el panel descuenta las esperas por permiso, pregunta o plan con `attentionStarted`/`attentionEnded`
@@ -528,9 +491,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   suma además la petición que pone nombre a la pestaña (1.3k / 18). La cuenta se había probado antes con `0.13.79-fork.6859fc6`.
   Sin probar: un mensaje justo después de `/clear`, sin reiniciar antes (lo cubren los tests), y macOS.
 - Suite de la combinación: 1984 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 2032 del webview.
-- **Riesgo**: choca con el PR 41 en `case 'prompt'` de `feed/build.ts`, así que no se publica hasta que se resuelva. Se conservan
-  las dos partes: `const closed = closeChanges(closeRevivedAsk(state))` y, debajo, `leftOpen` y `spendBase`. `rerere` lo recuerda.
-  Con el PR 42 no choca.
+- **Riesgo**: choca con el original desde que integró el PR 41, en `case 'prompt'` de `feed/build.ts`. Se conservan las dos
+  partes: `const closed = closeChanges(closeRevivedAsk(state))` y, debajo, `leftOpen` y `spendBase`. `rerere` lo recuerda.
 - **Riesgo**: con `fix/phone-running-turn` se mezcla sin conflictos, pero el resultado es incorrecto. `withRunningTurn`
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
@@ -548,19 +510,6 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   > each action.
 
   Medido en 2.1.357: 518k con `auto` frente a 141k del transcript; sin `auto`, las dos cifras coinciden.
-
-**`fix/slash-command-title`** — PR 42, abierto con `fbf7f59`: una conversación que empieza con «/comando argumentos» no recibía título.
-- Causa: `generate_session_title` con `persist: true` y una descripción que empieza por `/` devuelve `title: null`, enseguida y
-  sin error (medido en 2.1.357). Al retomarla, el título se pedía con el mensaje siguiente y no tenía que ver con el tema.
-- Hecho: `SessionTitle.describe` describe el comando con una frase («the /fix command: REVIEW-v1.md») y una respuesta sin
-  título deja una línea en el log. Nota en `tab-names.md`. Revisada por Neon y aprobada por el experto.
-- Suite: 1904 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1956 del webview.
-- Probada en vivo con `0.13.79-fork.fbf7f59` (2026-12-23): casi el mismo mensaje no tuvo título con `f5130a0` y sí con esta
-  versión, en unos 5 s y en español. También con un argumento de dos palabras (título en español) y al cerrar y retomar la
-  conversación (conserva el suyo).
-- Las conversaciones que ya quedaron sin título no se corrigen solas.
-- Visto al revisar, sin corregir y ya en el original: al continuar un escenario con un mensaje normal, el título se pide con
-  las instrucciones del plugin (`AFTER_SCENARIO_HEAD`) delante. Iría en su propia rama.
 
 **`fix/rewind-terminal-held`** — el aviso al retroceder no dice que la conversación está en la terminal.
 - Visto en vivo el 2026-12-24 con `0.13.79-fork.6859fc6`; ya está en el original. Impedirlo es correcto (dos procesos
@@ -625,6 +574,13 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
   la persona escriba citando la marca (ya hay test).
 - Independiente de las demás ramas.
 
+**`fix/scenario-title`** — el título de un escenario continuado se pide con un texto que la persona no escribió.
+- Causa: `ClaudeSessions.releasedRole` pone `ClaudeLaunch.AFTER_SCENARIO_HEAD` delante del primer mensaje, y `ClaudeSession`
+  pide el título con ese texto completo (`SessionTitle.describe`). Ya pasa en el original.
+- Visto leyendo el código al revisar el PR 42, no reproducido.
+- Enfoque a valorar: pedir el título solo con lo que escribió la persona. `fix/command-behind-text` ya separa lo antepuesto
+  cuando es un comando: mirar primero qué cubre y, si hace falta, partir de ella.
+
 ## Probar juntas las ramas pendientes
 
 `fork/test` es la rama para probar el plugin y el relay propio con todo lo pendiente a la vez: `main` más cada
@@ -636,11 +592,9 @@ git merge --no-edit fix/relay-rate-recovery   # una rama por merge: un octopus n
 git merge --no-edit fix/phone-running-turn
 git merge --no-edit fix/restore-tab-first-turn
 git merge --no-edit fix/command-behind-text
-git merge --no-edit fix/revived-question-answered
-git merge --no-edit fix/slash-command-title
 git merge --no-edit fix/tests-on-windows
 git merge --no-edit feat/timeline-whole-conversation
-git merge --no-commit feat/turn-spend   # choca con el PR 41 y lleva una corrección a mano: ver sus «Riesgo»
+git merge --no-commit feat/turn-spend   # choca con el original y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
 ```
