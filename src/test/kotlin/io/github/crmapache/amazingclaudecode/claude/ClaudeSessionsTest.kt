@@ -326,6 +326,41 @@ class ClaudeSessionsTest : BasePlatformTestCase() {
         assertEquals(listOf("closed", "main"), heard)
     }
 
+    /** What a message goes to the CLI as, block by block: a text as it is, a picture by its data. */
+    private fun blocksSent(text: String, images: List<ImageAttachment>, context: String? = null): List<String?> {
+        val sessions = sessions()
+        sessions.setEffort("main", "low", remember = false)
+        val message = Json.parseToJsonElement(sessions.conversation("main")!!.userMessage(text, images, context, uuid = null))
+
+        return message.jsonObject["message"]!!.jsonObject["content"]!!.jsonArray.map { block ->
+            val source = block.jsonObject["source"]?.jsonObject
+            (source?.get("data") ?: block.jsonObject["text"])?.jsonPrimitive?.contentOrNull
+        }
+    }
+
+    private val pictures = listOf(ImageAttachment("image/png", "first"), ImageAttachment("image/png", "second"))
+
+    // The CLI expands a command only when its text is the last block: with the pictures after it, the command
+    // reached the agent as bare text, and the agent said it had no such skill.
+    fun testACommandGoesAfterItsPictures() {
+        assertEquals(
+            listOf("first", "second", "/deploy [Image #1] [Image #2]"),
+            blocksSent("/deploy [Image #1] [Image #2]", pictures),
+        )
+    }
+
+    // A command to us with a space before it is not one to the CLI, with pictures or without.
+    fun testACommandStartsWithItsSlash() {
+        assertEquals(listOf("/deploy now "), blocksSent("  /deploy now ", emptyList()))
+    }
+
+    fun testAnOrdinaryMessageGoesBeforeItsPictures() {
+        assertEquals(
+            listOf(" look [Image #1]", "first", "second", "note"),
+            blocksSent(" look [Image #1]", pictures, context = "note"),
+        )
+    }
+
     // The CLI expands a command only when its text is the last block, so what stood ahead of it stays ahead;
     // the editor's note on an ordinary message goes after the person's words.
     fun testWhatStoodAheadOfACommandGoesBeforeIt() {
@@ -339,6 +374,7 @@ class ClaudeSessionsTest : BasePlatformTestCase() {
         }
 
         assertEquals(listOf("> one", "/fix it"), texts("/fix it", "> one"))
+        assertEquals(listOf("first", "second", "> one", "/fix it"), blocksSent("/fix it", pictures, context = "> one"))
         assertEquals(listOf("fix it", "note"), texts("fix it", "note"))
     }
 

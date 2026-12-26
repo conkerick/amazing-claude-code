@@ -900,7 +900,7 @@ internal class ClaudeSessions(
     fun interrupt(sessionId: String, onTimeout: () -> Unit = {}) {
         carryOns.cancel(sessionId)
         // The conversation is already gone - the panel will show it as free anyway, nothing to explain.
-        sessions[sessionId]?.interrupt(onTimeout)
+        sessions[sessionId]?.interrupt(onTimeout = onTimeout)
     }
 
     fun stop(sessionId: String) {
@@ -955,7 +955,7 @@ internal class ClaudeSessions(
         if (session.isBusy) return false
         if (!stillIdle()) return false
 
-        session.stop()
+        session.stop(goesOn = true)
         return true
     }
 
@@ -1330,7 +1330,7 @@ internal class ClaudeSessions(
 
         sessions.remove(sessionId)?.let { session ->
             if (!goesOn) session.mute()
-            session.stop()
+            session.stop(goesOn)
             Disposer.dispose(session)
         }
     }
