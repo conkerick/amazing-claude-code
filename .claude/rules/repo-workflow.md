@@ -291,20 +291,22 @@ cuando la rama se integra o se descarta, su entrada se borra: el historial queda
   `--type=`; editar, usar los menús y Alt+Tab; `-action resume`. De ahí sale la captura del aviso para el PR. Borrador en
   `build/pr-webview-freeze.md` (local, sin versionar).
 
-**`fix/markdown-file-links`** — hecha (`1b528faa`): `[el plan](docs/plan.md#pasos)` se veía literal y no se podía pulsar.
+**`fix/markdown-file-links`** — hecha (`44946e12`): `[el plan](docs/plan.md#pasos)` se veía literal y no se podía pulsar.
 - Causa: `parseInline` (`feed/markdown.ts`) solo aceptaba destinos `http(s)`. Sin ancla, además, el clic pedía la ruta
   `plan](docs/plan.md`. Ya pasa en el original.
 - Hecho: se ve solo el texto, en color de enlace; el clic abre el archivo (`linkRef` en `feed/paths.ts`, `FileLink` en
   `Markdown.tsx`), en su línea con `:12` o `#L12-L20`, y la ruta sale al pasar el mouse. En el teléfono, solo el texto. Nota en
   `open-in-editor.md`.
+- Va a la sección del ancla: viaja como `section` en `openFile` y `OpenInEditor.headingLine` busca el título con la regla de GitHub
+  (`-1` para los repetidos), sin contar los `#` de los bloques de código. Si no lo encuentra, abre el archivo al principio. La línea
+  se cuenta en el texto abierto en el editor, no en el disco.
 - También corrige: `/\host\share` se saltaba el filtro de rutas de red (en Windows, Java lo convierte en `\\host\share`; en Linux
   no), y un `_` dentro de un nombre estropeaba el enlace o el código que viniera después en la línea.
-- **Por decidir con el usuario tras probarla**: ir a la sección del ancla, hoy se abre al principio. Iría en esta misma rama: un
-  campo nuevo en `openFile` y convertir los títulos del archivo en anclas en `OpenInEditor`. `find` no sirve: busca texto
-  literal y puede encontrar antes el índice del documento.
-- Descartado: extraer la ruta de un enlace dentro de un bloque de código o de un mensaje propio (queda como texto).
-- Revisada por Neon y aprobada por el experto. Suite: 1914 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1984
-  del webview en los dos. Comparada con el parser anterior en 8284 respuestas reales: 330 enlaces más y 14 líneas mejor pintadas.
+- Descartado: extraer la ruta de un enlace dentro de un bloque de código o de un mensaje propio (queda como texto);
+  y perdonar tildes o guiones bajos al buscar la sección (llevaba a otra). Fuera: títulos subrayados con `===` y `<a id>`.
+- Revisada dos veces por Neon y aprobada por el experto. Suite: 1922 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en
+  Windows; 1984 del webview en los dos. Comparada con el parser anterior en 8284 respuestas reales: 330 enlaces más y 14 líneas
+  mejor pintadas. Buscados por su ancla 9256 títulos de 274 documentos reales: ningún error.
 - Falta: probarla en un IDE y en el teléfono, y anotarlo en `Tested`. Borrador del PR en `build/pr-markdown-file-links.md`, con las
   capturas `build/pr-links-before.png` y `build/pr-links-after.png` (locales, sin versionar).
 
@@ -537,8 +539,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`b07004e8`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary b07004e8 -- webview/src/mobile | git apply --index`, y anotar aquí el
+  `fork/test` (`7de2685e`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 7de2685e -- webview/src/mobile | git apply --index`, y anotar aquí el
   merge nuevo. De las dos ramas, la que se publique después la lleva en su PR.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
   PR 36 dejó la línea de tiempo desactivada por defecto. La pregunta va en la descripción:
