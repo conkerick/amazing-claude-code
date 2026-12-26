@@ -267,6 +267,9 @@ Cola (actualizar en el mismo commit en que cambia):
 | 29 | `fix/scenario-title` | Sin empezar: al continuar un escenario con un mensaje normal, el título de la conversación se pide con las instrucciones del plugin delante |
 | 30 | `fix/command-image-placeholder` | Sin empezar: el «[Image #1]» de un comando enviado con imagen llega a la petición de título y a la búsqueda |
 | 31 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
+| 32 | `fix/mcp-status-pending` | Revisada, falta probarla en vivo: los servidores MCP se quedan en «conectando…» en el panel y en el teléfono aunque ya funcionen |
+| 33 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
+| 34 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
 
 ### Contexto para retomar
 
@@ -648,6 +651,47 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
 - Ya pasa en el original. Visto por el experto y comprobado en el código (2026-12-25), no reproducido.
 - Enfoque a valorar: sumar `ongoingWait` cuando el trabajo continúa. Comparte código con `fix/phone-paused-time`: mirar si van juntas.
 
+**`fix/mcp-status-pending`** — el estado de los servidores MCP se pide una sola vez, con el proceso recién arrancado.
+- Causa: a los 0,4 s el CLI los da todos por `pending`, entre 2 y 5 s ya están `connected`, y no avisa del cambio (medido en 2.1.358).
+  Reabrir la pantalla antes de 60 s (`LIST_STALE_MS`) tampoco vuelve a preguntar. Ya pasa en el original.
+- Hecho: `ProjectCatalog.settleMcp` vuelve a preguntar mientras alguno siga `pending`, 7 veces en 53 s y sin despertar procesos. Solo
+  la última petición llena la lista (`mcpAsks`): lo que llegue tarde de otra pestaña se descarta. Reabrir la pantalla con alguno
+  `pending` pregunta siempre. Llega igual al teléfono, sin desplegar el relay. Nota en `idle-sleep.md`.
+- Suite: 1923 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1966 del webview. Revisada por Neon y aprobada por el
+  experto. Falta: probarla en vivo, en el IDE y en el teléfono.
+- **Riesgo**: choca con el PR 43 en `AgentPipesTest` y `FakeAgentProcess`: los dos sacan de ahí el CLI falso de los tests. Al publicarla se
+  usa el ayudante del PR 43, si se integra, y se le añade el modo `MCP`.
+
+**`feat/mcp-toggle-edit`** — hoy un servidor MCP solo se puede añadir, reconectar o quitar. Va en una sola rama por decisión del usuario.
+- Depende de `fix/mcp-status-pending`: al activar, el servidor pasa por `pending`.
+- **Desactivar y activar** (plan aprobado): control_request `mcp_toggle` con `serverName` y `enabled`. Medido en 2.1.358:
+  - desactivar es inmediato, también con el servidor conectando o fallido; se guarda por proyecto (`disabledMcpServers`) y no
+    reinicia la conversación;
+  - otra conversación ya abierta conserva el servidor: hay que enviarlo a todas las que estén en marcha, sin despertar las dormidas;
+  - al fallar o vencer una reconexión hay que volver a pedir la lista: hoy vence a los 20 s y se queda el estado anterior;
+  - activar o reconectar uno que no responde deja al CLI sin contestar a nada durante 30 s, tampoco a `interrupt` (Stop). Por eso
+    Activar y Reconectar se bloquean durante un turno, y su plazo sube de 20 a 40 s para mostrar el error real.
+- **Editar** (pedido, plan sin hacer): el CLI no tiene orden de editar, y `mcp add-json` rechaza un nombre que ya existe. Sería
+  `mcp remove` y `mcp add-json` en el mismo ámbito (`-s`), y reiniciar la conversación como al añadir. Riesgos:
+  - si falla el segundo paso, el servidor se pierde: guardar antes la configuración y reponerla;
+  - el formulario solo tiene nombre, comando y transporte: conservar `env`, `headers` y lo que no se muestre;
+  - lo añadido desde el plugin guarda el comando entero en `command`, sin `args`; desde la terminal, separado. En Windows conectan los
+    dos (en Linux, sin probar): el formulario debe leer ambas formas;
+  - el teléfono no recibe el comando porque puede llevar secretos (`RemoteFeed.serversWithoutCommands`): decidir si ahí se edita;
+  - los de `project` están en `.mcp.json`, compartido con el repositorio; los de plugins y claude.ai no se editan.
+- Falta medir: si `mcp_toggle` admite los de plugins y claude.ai, y si quitar un servidor borra también su inicio de sesión.
+- Superficie: `mcpToggle` y el mensaje de editar en `protocol.ts`, `SessionCommands`, `RemoteCommands`, `RemoteLimits` y
+  `UsageFeatures`; las dos pantallas `Mcp.tsx` y los diez idiomas. Necesita desplegar el relay.
+
+**`fix/mcp-refresh-wakes-tab`** — una consulta de estado programada levanta un proceso que nadie pidió.
+- Causa: `ProjectCatalog.scheduleMcpRefresh` (hasta 60 s tras autenticar) y `ClaudePanel.watchIdeActivation` llaman a `refreshMcp` sin
+  `ifRunning`, y `ClaudeSessions.awake` crea la sesión si ya no existe. Ya pasa en el original. Leído en el código, no reproducido.
+- Enfoque a valorar: `ifRunning = true` en los dos. Con cuidado al añadir o quitar un servidor: `refreshMcpAfterRestart` puede contar con
+  ese arranque. `clearPendingMcpRefresh` no lo llama nadie.
+- Mirar a la vez, en el teléfono (`mobile/App.tsx`): la lista se guarda por IDE y no por proyecto, y se pregunta siempre a la primera
+  conversación aunque esté dormida.
+- Depende de `fix/mcp-status-pending`.
+
 ## Probar juntas las ramas pendientes
 
 `fork/test` es la rama para probar el plugin y el relay propio con todo lo pendiente a la vez: `main` más cada
@@ -662,6 +706,7 @@ git merge --no-edit fix/webview-freeze
 git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/markdown-file-links
 git merge --no-edit fix/tests-on-windows
+git merge --no-edit fix/mcp-status-pending   # choca con la anterior en los tests: ver su «Riesgo»
 git merge --no-edit feat/timeline-whole-conversation
 git merge --no-commit feat/turn-spend   # choca con la línea de tiempo y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
