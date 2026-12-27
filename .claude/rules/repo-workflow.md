@@ -229,7 +229,7 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abiertos ahora: el PR 43 y, como excepciones aprobadas por el usuario (2026-12-26), los PR 44, 45 y 46. No se publica otro hasta que
+Abiertos ahora: el PR 43 y, como excepciones aprobadas por el usuario (2026-12-26), los PR 44 y 45. No se publica otro hasta que
 se resuelvan.
 
 Cola (actualizar en el mismo commit en que cambia):
@@ -267,9 +267,8 @@ Cola (actualizar en el mismo commit en que cambia):
 | 29 | `fix/scenario-title` | Sin empezar: al continuar un escenario con un mensaje normal, el título de la conversación se pide con las instrucciones del plugin delante |
 | 30 | `fix/command-image-placeholder` | Sin empezar: el «[Image #1]» de un comando enviado con imagen llega a la petición de título y a la búsqueda |
 | 31 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
-| 32 | `fix/mcp-status-pending` | **PR 46 abierto** (2026-12-26): los servidores MCP se quedan en «conectando…» en el panel y en el teléfono aunque ya funcionen |
-| 33 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
-| 34 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
+| 32 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
+| 33 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
 
 ### Contexto para retomar
 
@@ -437,6 +436,7 @@ Todas dependen de `fix/phone-running-turn` si reutilizan `restoreFinished`.
   probar. Revisada por Neon y aprobada por el experto.
 - Límite: sin el privilegio de crear enlaces simbólicos, los dos tests de enlaces de `ProbeLeftoversTest` pasan en Windows sin
   comprobar nada.
+- `fakeCommand` y `fakeCli` ya están en el original con el mismo texto (llegaron con el PR 46): no cambiarlos en esta rama, o chocará.
 - El git falso de `WorkTreeSnapshotsTest` es un alias de git y no un proceso Java: con Java, la clase tardaba 30 s.
 
 **`fix/restore-tab-first-turn`** — validada (`2729b2d`): probada en vivo y aprobada por el usuario; en espera del PR.
@@ -555,8 +555,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`06b212c8`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary 06b212c8 -- webview/src/mobile | git apply --index`, y anotar aquí el
+  `fork/test` (`f64331b0`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary f64331b0 -- webview/src/mobile | git apply --index`, y anotar aquí el
   merge nuevo. De las dos ramas, la que se publique después la lleva en su PR.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
   PR 36 dejó la línea de tiempo desactivada por defecto. La pregunta va en la descripción:
@@ -651,21 +651,8 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
 - Ya pasa en el original. Visto por el experto y comprobado en el código (2026-12-25), no reproducido.
 - Enfoque a valorar: sumar `ongoingWait` cuando el trabajo continúa. Comparte código con `fix/phone-paused-time`: mirar si van juntas.
 
-**`fix/mcp-status-pending`** — PR 46, abierto con `30989209`: el estado de los servidores MCP se pide una sola vez, con el proceso recién arrancado.
-- Causa: a los 0,4 s el CLI los da todos por `pending`, entre 2 y 5 s ya están `connected`, y no avisa del cambio (medido en 2.1.358).
-  Reabrir la pantalla antes de 60 s (`LIST_STALE_MS`) tampoco vuelve a preguntar. Ya pasa en el original.
-- Hecho: `ProjectCatalog.settleMcp` vuelve a preguntar mientras alguno siga `pending`, 7 veces en 53 s y sin despertar procesos. Solo
-  la última petición llena la lista (`mcpAsks`): lo que llegue tarde de otra pestaña se descarta. Reabrir la pantalla con alguno
-  `pending` pregunta siempre. Llega igual al teléfono, sin desplegar el relay. Nota en `idle-sleep.md`.
-- Reconectar espera 65 s en vez de 20 (el CLI tarda 30 en rendirse y las atiende en fila), y la lista se vuelve a pedir en el
-  acto, funcione o no. Si el proceso se retira mientras tanto, el botón se libera (`watched`).
-- Suite: 1926 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1966 del webview. Revisada dos veces por
-  Neon y aprobada por el experto. Probada en vivo con `0.13.79-fork.dca21423` (2026-12-26), con dos pestañas y en el teléfono. Sin probar en un IDE: la
-  reconexión (sí con el CLI real), macOS y Linux.
-- Lleva `fakeCommand` y `fakeCli` con el mismo texto que el PR 43, para no chocar con él: no cambiarlos en una sola de las dos.
-
 **`feat/mcp-toggle-edit`** — hoy un servidor MCP solo se puede añadir, reconectar o quitar. Va en una sola rama por decisión del usuario.
-- Depende de `fix/mcp-status-pending`: al activar, el servidor pasa por `pending`.
+- Al activar, el servidor pasa por `pending`: de eso ya se ocupa `ProjectCatalog.settleMcp` (PR 46, integrado).
 - **Desactivar y activar** (plan aprobado): control_request `mcp_toggle` con `serverName` y `enabled`. Medido en 2.1.358:
   - desactivar es inmediato, también con el servidor conectando o fallido; se guarda por proyecto (`disabledMcpServers`) y no
     reinicia la conversación;
@@ -695,7 +682,6 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
   conversación aunque esté dormida.
 - `requestMcpStatus` no lleva `watched`: si el proceso se retira durante la carga, `mcpLoading` queda encendido y el panel no vuelve a pedir
   la lista.
-- Depende de `fix/mcp-status-pending`.
 
 ## Probar juntas las ramas pendientes
 
@@ -711,7 +697,6 @@ git merge --no-edit fix/webview-freeze
 git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/markdown-file-links
 git merge --no-edit fix/tests-on-windows
-git merge --no-edit fix/mcp-status-pending
 git merge --no-edit feat/timeline-whole-conversation
 git merge --no-commit feat/turn-spend   # choca con la línea de tiempo y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
