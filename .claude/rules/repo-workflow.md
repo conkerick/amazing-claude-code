@@ -240,7 +240,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 2 | `fix/command-behind-text` | **Siguiente PR**, cuando se resuelvan los abiertos. Validada y al día con el original: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 3 | `fix/markdown-file-links` | **PR 44 abierto** (2026-12-26): un enlace Markdown a un archivo se ve con corchetes y ruta, y no se puede pulsar |
 | 4 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 5 | `fix/phone-running-turn` | Validada, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 5 | `fix/phone-running-turn` | Validada y al día con el original, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
 | 6 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 7 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
 | 8 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
@@ -356,11 +356,16 @@ agente trabajando.
   `build/pr-phone-running-turn.md` (local, sin versionar).
 - Ampliada en `7d95cb2`: también un turno corto que acaba, o uno que empieza, mientras se entrega una restauración que
   sustituye la pantalla (`turnAtCut`), con dos repeticiones como máximo (`TURN_CHECKS`) y solo para quien pide una
-  conversación por su nombre. Revisada por Neon y aprobada por el experto. Suite completa: 1890 tests de Kotlin (0
-  fallos en Linux, los 34 conocidos en Windows) y 1911 del webview. Sin probar en vivo: solo la cubren los tests.
+  conversación por su nombre. Revisada por Neon y aprobada por el experto. Sin probar en vivo: solo la cubren los tests.
 - Probada en vivo con `0.13.79-fork.b9bf535` (2026-12-23): abierta en el teléfono a los 13m 50s de un turno de 175
   llamadas, mostró «En marcha», Parar y el tiempo correcto, y quedó en reposo al acabar («Trabajó 17m 18s»). El final
   del turno justo durante la restauración solo lo cubre el test.
+- Al día con 0.13.80 (`c6e4a025`, 2026-12-28), sin conflictos, tampoco de comportamiento: la respuesta a una pregunta (PR 41) sale con
+  `steering` y no reinicia el tiempo. Revisada otra vez por Neon y el experto: ningún fallo, y dos tests añadidos (inicio del trabajo
+  distinto del del turno, y un turno que releva a otro durante la entrega). Suite: 2002 tests de Kotlin, 0 fallos en Linux y los 34
+  conocidos en Windows; 1980 del webview. Sin probar en vivo sobre 0.13.80; el código de la rama es el mismo que ya se probó.
+- Lo que queda fuera tiene su rama: `fix/mobile-restore-*`, `fix/phone-paused-time` y `fix/phone-reconnect-gap`. En el PR se dice
+  que queda fuera, sin prometer que se hará.
 
 **`fix/feedback-report-fields`** — el informe de depuración lee mal dos mensajes del IDE.
 - `FeedbackReport.panelShape` (`feedback/FeedbackReport.kt`) espera `echo` y `payload.text("status")`, pero el
