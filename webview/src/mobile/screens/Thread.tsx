@@ -358,7 +358,7 @@ export const Thread = ({
               {/* The group's colour, as at the desk: a fork and its parent carry one bar, so which
                   conversation a tab grew out of is answered without reading a word (see tabs.ts). */}
               <span className={m.tabBar} style={{ background: groupColor(session.groupId) }} />
-              <span className={`${m.tabDot} ${dotClass(session)}`} />
+              <span className={`${m.dot} ${dotClass(session)}`} />
               {session.depth > 0 ? <span className={m.tabFork}>⑂</span> : null}
               <span className={m.tabLabel}>{session.title}</span>
             </button>

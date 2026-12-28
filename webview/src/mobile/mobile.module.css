@@ -1998,14 +1998,6 @@
   border-radius: 1px;
 }
 
-.tabDot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--acc-r-round);
-  background: var(--acc-fg-ghost);
-}
-
 .tabFork {
   flex: none;
   color: var(--acc-branch-light);
