@@ -269,6 +269,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 31 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
 | 32 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
 | 33 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
+| 34 | `fix/remote-desktop-composer` | Hecha y subida, falta probarla en vivo: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, y el punto de las pestañas salía siempre gris |
 
 ### Contexto para retomar
 
@@ -560,9 +561,9 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`5b8a14d0`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary 5b8a14d0 -- webview/src/mobile | git apply --index`, y anotar aquí el
-  merge nuevo. De las dos ramas, la que se publique después la lleva en su PR.
+  `fork/test` (`ab508fd2`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary ab508fd2 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
+  git apply --index` (solo esos dos: los demás de la carpeta llevan conflictos y no se aplicarían), y anotar aquí el merge nuevo. De las dos ramas, la que se publique después la lleva en su PR.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
   PR 36 dejó la línea de tiempo desactivada por defecto. La pregunta va en la descripción:
   > Your comment in `resultOutcome` calls tokens and price noise under every turn, so this is off by default, with a switch in
@@ -688,6 +689,26 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
 - `requestMcpStatus` no lleva `watched`: si el proceso se retira durante la carga, `mcpLoading` queda encendido y el panel no vuelve a pedir
   la lista.
 
+**`fix/remote-desktop-composer`** — hecha y subida (`1adba7c6`, `4df04a23`): el cliente del relay abierto en el navegador de un PC. Falta
+probarla en vivo.
+- Causas: el campo del teléfono no atendía ni el teclado ni el pegado, y el ajuste de la tecla de envío no salía del IDE (`init` no se
+  envía fuera). El punto gris era otro fallo: `.tabDot` iba en el CSS después de los colores de estado y los tapaba.
+- Hecho: pegar y arrastrar imágenes; Ctrl/Cmd+Enter envía siempre; Enter envía solo en un PC y si el IDE está así (mensaje nuevo
+  `sendKey`); Enter y Escape en las listas de `/` y `@`; no se envía mientras se prepara una imagen. Nota en `remote-access.md`.
+- Necesita desplegar el relay. Con un plugin anterior funciona todo menos enviar con Enter a secas.
+- Solo imágenes por decisión del usuario (2026-12-28). Para otros archivos haría falta un campo nuevo en `prompt` y que el IDE los
+  guarde en `PastedFiles`, algo bloqueado a propósito desde el teléfono.
+- Límites aceptados: al cambiar de pestaña, el borrador y las imágenes pasan a la otra conversación (ya pasaba; `key` en `Composer` no
+  sirve: repetiría el último `fill`); `/model ` sin argumento se puede enviar; un archivo soltado fuera del campo lo abre el navegador.
+- Fuera: flechas en las listas, Escape para parar y editar la cola.
+- Revisada por Neon y aprobada por el experto. Suite: 1986 tests de Kotlin, 0 fallos en Linux (en Windows, sin ejecutar); 1980 del
+  webview; y 34 comprobaciones en un Chrome sin ventana, con pegado y arrastre simulados.
+- Por probar en vivo: que el ajuste llegue desde el IDE y cambie sin recargar, una captura con Ctrl+V, copiar celdas de Excel y una
+  imagen de Word, y Enter en el teléfono. Sin probar: Safari y macOS.
+- **Riesgo**: choca con `feat/turn-spend` en `ClaudeSessionHub.kt`, `RemoteFeed.kt`, `facts.ts` y `facts.test.ts`; se conservan las dos
+  partes, y `rerere` lo recuerda.
+- Con todo lo pendiente (`0.13.80-fork.ab508fd2`): 2088 tests de Kotlin, 0 fallos en Linux, y 2089 del webview.
+
 ## Probar juntas las ramas pendientes
 
 `fork/test` es la rama para probar el plugin y el relay propio con todo lo pendiente a la vez: `main` más cada
@@ -702,8 +723,9 @@ git merge --no-edit fix/webview-freeze
 git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/markdown-file-links
 git merge --no-edit fix/tests-on-windows
+git merge --no-edit fix/remote-desktop-composer
 git merge --no-edit feat/timeline-whole-conversation
-git merge --no-commit feat/turn-spend   # choca con la línea de tiempo y lleva una corrección a mano: ver sus «Riesgo»
+git merge --no-commit feat/turn-spend   # choca con las dos anteriores y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
 ```
