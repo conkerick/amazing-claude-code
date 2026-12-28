@@ -269,7 +269,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 31 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
 | 32 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
 | 33 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
-| 34 | `fix/remote-desktop-composer` | Hecha y subida, falta probarla en vivo: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, y el punto de las pestañas salía siempre gris |
+| 34 | `fix/remote-desktop-composer` | Validada y probada en vivo, en espera del PR: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, y el punto de las pestañas salía siempre gris |
 
 ### Contexto para retomar
 
@@ -689,8 +689,8 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
 - `requestMcpStatus` no lleva `watched`: si el proceso se retira durante la carga, `mcpLoading` queda encendido y el panel no vuelve a pedir
   la lista.
 
-**`fix/remote-desktop-composer`** — hecha y subida (`1adba7c6`, `4df04a23`): el cliente del relay abierto en el navegador de un PC. Falta
-probarla en vivo.
+**`fix/remote-desktop-composer`** — validada (`1adba7c6`, `4df04a23`), en espera del PR: el cliente del relay abierto en el navegador de un PC.
+Probada en vivo y aprobada por el usuario.
 - Causas: el campo del teléfono no atendía ni el teclado ni el pegado, y el ajuste de la tecla de envío no salía del IDE (`init` no se
   envía fuera). El punto gris era otro fallo: `.tabDot` iba en el CSS después de los colores de estado y los tapaba.
 - Hecho: pegar y arrastrar imágenes; Ctrl/Cmd+Enter envía siempre; Enter envía solo en un PC y si el IDE está así (mensaje nuevo
@@ -703,8 +703,8 @@ probarla en vivo.
 - Fuera: flechas en las listas, Escape para parar y editar la cola.
 - Revisada por Neon y aprobada por el experto. Suite: 1986 tests de Kotlin, 0 fallos en Linux (en Windows, sin ejecutar); 1980 del
   webview; y 34 comprobaciones en un Chrome sin ventana, con pegado y arrastre simulados.
-- Por probar en vivo: que el ajuste llegue desde el IDE y cambie sin recargar, una captura con Ctrl+V, copiar celdas de Excel y una
-  imagen de Word, y Enter en el teléfono. Sin probar: Safari y macOS.
+- Probada en vivo con `0.13.80-fork.ab508fd2` y el relay de `fork/test` (2026-12-28), confirmada por el usuario. Sin probar: Safari y
+  macOS.
 - **Riesgo**: choca con `feat/turn-spend` en `ClaudeSessionHub.kt`, `RemoteFeed.kt`, `facts.ts` y `facts.test.ts`; se conservan las dos
   partes, y `rerere` lo recuerda.
 - Con todo lo pendiente (`0.13.80-fork.ab508fd2`): 2088 tests de Kotlin, 0 fallos en Linux, y 2089 del webview.
