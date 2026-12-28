@@ -555,8 +555,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`f64331b0`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary f64331b0 -- webview/src/mobile | git apply --index`, y anotar aquí el
+  `fork/test` (`5b8a14d0`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 5b8a14d0 -- webview/src/mobile | git apply --index`, y anotar aquí el
   merge nuevo. De las dos ramas, la que se publique después la lleva en su PR.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
   PR 36 dejó la línea de tiempo desactivada por defecto. La pregunta va en la descripción:
