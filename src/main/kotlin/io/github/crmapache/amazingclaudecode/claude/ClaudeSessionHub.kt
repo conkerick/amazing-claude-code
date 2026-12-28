@@ -872,6 +872,8 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
             // the change - or simply reloaded the page - came back to the red its owner had damped, and
             // stayed there until the slider was touched again at the desk.
             "the gauges' colour" to { catalog.sendCalmColors() },
+            // And which key sends a message, for the same reason.
+            "the send key" to { catalog.sendSendKey() },
             // And the models added by hand, for the same reason: `init` does not carry them, so without
             // this a phone would never learn them - and the panel would draw an empty settings row over
             // a list that is not empty.
@@ -4195,6 +4197,7 @@ internal class ClaudeSessionHub(private val project: Project) : Disposable {
             // all, so a phone opened after the slider was moved - or simply reloaded - came back to the
             // red its owner had damped, and stayed there until somebody at the desk moved it again.
             "calmColors",
+            "sendKey",
             "init",
             // Right after `init`, which carries the same setting. This fact came first, when the `init` a
             // joining window was given was the copy from the hub's warm-up and brought back an indicator

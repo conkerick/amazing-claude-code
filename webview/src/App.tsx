@@ -2578,6 +2578,11 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
             break
           }
 
+          /** And which key sends a message, on the same route. */
+          case 'sendKey':
+            setSendKeyState(normalizeSendKey(message.key))
+            break
+
           /**
            * The switched-off indicators, told again outside `init`: the setting is the machine's, so a
            * second window must apply a change it did not make - and a window that joins later is handed

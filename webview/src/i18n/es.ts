@@ -1960,6 +1960,7 @@ export const es: Dict = {
       photoTooBig: 'Esta foto es demasiado grande, incluso reducida.',
       photoTooBigOldIde: 'El plugin de tu ordenador solo acepta fotos pequeñas. Actualízalo para enviar esta.',
       photoUnreadable: 'Ese archivo no se pudo abrir como imagen.',
+      notPicture: 'Aquí solo se pueden adjuntar imágenes.',
       sending: 'Enviando…',
       notDelivered: 'No entregado',
       retry: 'Reintentar',

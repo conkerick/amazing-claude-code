@@ -2528,6 +2528,8 @@ export const en = {
       /** The IDE on the other end predates photos sent in parts and takes only what fits one frame. */
       photoTooBigOldIde: 'The plugin on your computer takes only small photos. Update it to send this one.',
       photoUnreadable: 'That file could not be opened as a picture.',
+      /** Pasted or dropped from a computer - a document, an archive. */
+      notPicture: 'Only pictures can be attached here.',
       /** A message sent and not yet confirmed by the IDE - see mobile/outbox.ts. */
       sending: 'Sending…',
       notDelivered: 'Not delivered',

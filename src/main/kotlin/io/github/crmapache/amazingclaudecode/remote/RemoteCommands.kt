@@ -384,8 +384,8 @@ internal object RemoteCommands {
          */
         "setPasteCollapse",
         /**
-         * Which key sends a message - the same kind of setting as the two above, and about a keyboard the
-         * phone does not have: there a message goes by a button held under the thumb (see sendKey.ts).
+         * Which key sends a message - the same kind of setting as the two above. A client open on a computer
+         * obeys what the desk chose (see remoteSendKey in sendKey.ts), and choosing it is the desk's.
          */
         "setSendKey",
         /**

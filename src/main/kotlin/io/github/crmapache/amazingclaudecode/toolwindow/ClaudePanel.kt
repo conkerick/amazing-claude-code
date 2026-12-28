@@ -577,7 +577,11 @@ internal class ClaudePanel(
             "setPasteCollapse" -> ClaudePreferences.pasteCollapse = field("lines")
 
             // Which key sends a message out of the input field - "enter" or "modEnter" (see sendKey.ts).
-            "setSendKey" -> ClaudePreferences.sendKey = field("key")
+            // Told to every hub: the setting is the machine's, and the client behind the relay obeys it too.
+            "setSendKey" -> {
+                ClaudePreferences.sendKey = field("key")
+                ClaudeSessionHub.everyHub { it.catalog.sendSendKey() }
+            }
 
             /*
              * Which of Claude Code's settings layers this project's conversations load (see

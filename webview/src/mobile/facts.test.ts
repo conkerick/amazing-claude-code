@@ -325,6 +325,18 @@ describe('applyFact, the gauges’ colour', () => {
   })
 })
 
+describe('applyFact, the key that sends a message', () => {
+  const said = (key: string) => ({ type: 'sendKey', key }) as ShellMessage
+
+  it('is taken in as a fact of the project, and read by the panel\'s own rule', () => {
+    expect(isFact(said('modEnter'))).toBe(true)
+    expect(emptyFacts().sendKey).toBeUndefined()
+    expect(applyFact(emptyFacts(), said('modEnter'), '').sendKey).toBe('modEnter')
+    // Never chosen at the desk - which is Enter there, and so here.
+    expect(applyFact(emptyFacts(), said(''), '').sendKey).toBe('enter')
+  })
+})
+
 describe('customModelsOf', () => {
   const open = { 'a1:open': { ...emptyFacts(), customModels: ['glm-4.6'] } }
 
