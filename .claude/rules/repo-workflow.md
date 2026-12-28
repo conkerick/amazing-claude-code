@@ -229,8 +229,8 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abiertos ahora: el PR 43 y, como excepciones aprobadas por el usuario (2026-12-26), los PR 44 y 45. No se publica otro hasta que
-se resuelvan.
+Abiertos ahora: el PR 43 y, como excepciones aprobadas por el usuario, los PR 44 y 45 (2026-12-26) y el 47 (2026-12-28). No se
+publica otro hasta que se resuelvan.
 
 Cola (actualizar en el mismo commit en que cambia):
 
@@ -240,7 +240,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 2 | `fix/command-behind-text` | **Siguiente PR**, cuando se resuelvan los abiertos. Validada y al día con el original: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 3 | `fix/markdown-file-links` | **PR 44 abierto** (2026-12-26): un enlace Markdown a un archivo se ve con corchetes y ruta, y no se puede pulsar |
 | 4 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 5 | `fix/phone-running-turn` | Validada y al día con el original, en espera del PR: «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
+| 5 | `fix/phone-running-turn` | **PR 47 abierto** (2026-12-28): «En marcha» y «Claude está pensando» en el teléfono para un turno cuyo inicio quedó fuera de la cola |
 | 6 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 7 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
 | 8 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
@@ -332,8 +332,8 @@ por el usuario (2026-12-16); en espera del PR.
   completa: 1910 tests de Kotlin (0 fallos en Linux, los 34 conocidos en Windows) y 46 del relay (0 en Linux, el del
   enlace simbólico en Windows).
 
-**`fix/phone-running-turn`** — el teléfono no muestra «En marcha»/Parar ni «Claude está pensando · X» con el
-agente trabajando.
+**`fix/phone-running-turn`** — PR 47, abierto con `c6e4a025`: el teléfono no muestra «En marcha»/Parar ni «Claude está
+pensando · X» con el agente trabajando.
 - Causa: la puesta al día del teléfono es la cola del diario (`CatchUp.tailOf`, 300 entradas / 1 MB); si el
   `status: running` o el `prompt` que abrió el turno quedó fuera, el teléfono cree que está en reposo.
 - Hecha y subida (`e118caf`, `7d95cb2`), aprobada por el experto: `SessionSnapshot.runningSeq`; `restoreFinished` lleva
