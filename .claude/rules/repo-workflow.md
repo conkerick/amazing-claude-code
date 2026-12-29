@@ -229,8 +229,8 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abiertos ahora: el PR 43 y, como excepciones aprobadas por el usuario, los PR 44 y 45 (2026-12-26). No se publica otro hasta que se
-resuelvan.
+Abiertos ahora: el PR 43 y, como excepciones aprobadas por el usuario, los PR 44 y 45 (2026-12-26) y el 48 (2026-12-29). No se
+publica otro hasta que se resuelvan.
 
 Cola (actualizar en el mismo commit en que cambia):
 
@@ -269,7 +269,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 31 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
 | 32 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
 | 33 | `fix/remote-desktop-composer` | Validada y probada en vivo, en espera del PR: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, y el punto de las pestañas salía siempre gris |
-| 34 | `fix/second-device-key` | Validada y probada en vivo, **borrador del PR listo**, en espera de aprobación para publicarlo: emparejar un dispositivo borraba la clave del anterior, que se quedaba en «conectando» |
+| 34 | `fix/second-device-key` | **PR 48 abierto** (2026-12-29): emparejar un dispositivo borraba la clave del anterior, que se quedaba en «conectando» |
 | 35 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
 | 36 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
 
@@ -677,8 +677,7 @@ Probada en vivo y aprobada por el usuario.
   partes, y `rerere` lo recuerda.
 - Con todo lo pendiente (`0.13.80-fork.ab508fd2`): 2088 tests de Kotlin, 0 fallos en Linux, y 2089 del webview.
 
-**`fix/second-device-key`** — validada y al día con el original (`14b87275`), en espera de aprobación del PR: emparejar un dispositivo
-borraba la clave del anterior. Probada en vivo y aprobada por el usuario.
+**`fix/second-device-key`** — PR 48, abierto con `14b87275`: emparejar un dispositivo borraba la clave del anterior. Probada en vivo y aprobada por el usuario.
 - Causa: `RemoteKeys` guardaba todas las claves con el mismo nombre de servicio, y el KeePass de la plataforma conserva una entrada por
   nombre. El anterior seguía en la lista, funcionaba hasta reconectar y después no recibía respuesta. Ya pasa en el original.
 - Visto en PhpStorm 2026.3 en Windows (2026-12-28) y reproducido con la clase de la plataforma. En los tests falla también en Linux con
@@ -693,7 +692,7 @@ borraba la clave del anterior. Probada en vivo y aprobada por el usuario.
   webview. Con todo lo pendiente (`0.13.80-fork.79285128`): 2097 de Kotlin, 0 fallos en Linux y en Windows, y 2094 del webview.
 - Probada en vivo con `0.13.80-fork.79285128` (2026-12-29), en PhpStorm 2026.3 en Windows: el teléfono, emparejado antes que el
   navegador, volvió solo tras reiniciar el IDE. Sin probar: un IDE en Linux y macOS.
-- Borrador del PR en `build/pr-second-device-key.md` (local, sin versionar). No menciona `fix/revoke-during-resume`.
+- El PR no menciona `fix/revoke-during-resume`, por ser de seguridad y no tener arreglo todavía.
 
 **`fix/revoke-during-resume`** — una reconexión en curso puede sobrevivir a la revocación.
 - Causa: `RemoteAgent.sessionInit` lee la clave y más abajo instala la sesión (`sessions.offer`). Si `revoke` entra en medio, la sesión se
