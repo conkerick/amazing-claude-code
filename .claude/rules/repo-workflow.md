@@ -204,8 +204,8 @@ otros (revisados el 2026-12-24).
 
 En una función nueva, `## Summary` y `## How it works` en lugar de `Problem` y `Fix` (#36).
 
-- **Cifras reales y de la rama sola.** Los 34 fallos de Windows se dicen: «on Windows 34 fail, all in classes this change does
-  not touch».
+- **Cifras reales y de la rama sola.** Las suites pasan en Windows desde el PR 43 (`a0dcc94f`): una rama que aún no lo trae falla ahí
+  en 34 tests de Kotlin ajenos a su cambio. Se trae el original antes de medir, y entonces cualquier fallo es una regresión.
 - **Lo no probado se dice siempre** (macOS, Linux en un IDE, el teléfono). Que la prueba en vivo fuera con un zip de `fork/test` no
   se menciona.
 - **Nada ajeno al plugin**: ni nombres de proyectos, archivos, documentos o conversaciones del usuario, tampoco abreviados, ni en la
@@ -229,8 +229,8 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abiertos ahora: el PR 43 y, como excepciones aprobadas por el usuario, los PR 44 y 45 (2026-12-26) y el 48 (2026-12-29). No se
-publica otro hasta que se resuelvan.
+Abiertos ahora: los PR 44 y 45 (2026-12-26), los dos a la vez como excepción aprobada por el usuario. No se publica otro hasta que
+se resuelvan.
 
 Cola (actualizar en el mismo commit en que cambia):
 
@@ -249,29 +249,27 @@ Cola (actualizar en el mismo commit en que cambia):
 | 11 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
 | 12 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
 | 13 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
-| 14 | `fix/tests-on-windows` | **PR 43 abierto** (2026-12-24): 34 tests de Kotlin, 1 del relay y 9 de `usage-service` fallaban en Windows por cómo estaban escritos, no por el plugin |
-| 15 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
-| 16 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
-| 17 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
-| 18 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
-| 19 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
-| 20 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
-| 21 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
-| 22 | `feat/turn-spend` | Validada y probada en vivo, en espera del PR: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
-| 23 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
-| 24 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
-| 25 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
-| 26 | `feat/timeline-whole-conversation` | Validada y probada en vivo, en espera del PR: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados, y al pasar el mouse abre una lista numerada con búsqueda |
-| 27 | `fix/interrupted-tool-note` | Sin empezar: al reabrir una conversación, la marca del CLI «[Request interrupted by user for tool use]» sale como un mensaje de la persona |
-| 28 | `fix/scenario-title` | Sin empezar: al continuar un escenario con un mensaje normal, el título de la conversación se pide con las instrucciones del plugin delante |
-| 29 | `fix/command-image-placeholder` | Sin empezar: el «[Image #1]» de un comando enviado con imagen llega a la petición de título y a la búsqueda |
-| 30 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
-| 31 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
-| 32 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
-| 33 | `fix/remote-desktop-composer` | Validada y probada en vivo, en espera del PR: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, y el punto de las pestañas salía siempre gris |
-| 34 | `fix/second-device-key` | **PR 48 abierto** (2026-12-29): emparejar un dispositivo borraba la clave del anterior, que se quedaba en «conectando» |
-| 35 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
-| 36 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
+| 14 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
+| 15 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
+| 16 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
+| 17 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
+| 18 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
+| 19 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
+| 20 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
+| 21 | `feat/turn-spend` | Validada y probada en vivo, en espera del PR: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
+| 22 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
+| 23 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
+| 24 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
+| 25 | `feat/timeline-whole-conversation` | Validada y probada en vivo, en espera del PR: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados, y al pasar el mouse abre una lista numerada con búsqueda |
+| 26 | `fix/interrupted-tool-note` | Sin empezar: al reabrir una conversación, la marca del CLI «[Request interrupted by user for tool use]» sale como un mensaje de la persona |
+| 27 | `fix/scenario-title` | Sin empezar: al continuar un escenario con un mensaje normal, el título de la conversación se pide con las instrucciones del plugin delante |
+| 28 | `fix/command-image-placeholder` | Sin empezar: el «[Image #1]» de un comando enviado con imagen llega a la petición de título y a la búsqueda |
+| 29 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
+| 30 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
+| 31 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
+| 32 | `fix/remote-desktop-composer` | Validada y probada en vivo, en espera del PR: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, y el punto de las pestañas salía siempre gris |
+| 33 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
+| 34 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
 
 ### Contexto para retomar
 
@@ -398,19 +396,6 @@ código.
 - Enfoque del experto: no reinsertarlo solo (puede duplicarse si el CLI leyó una parte, entra en bucle con el `idle`
   y repite trabajo que la persona acaba de parar), sino guardarlo como «envío no confirmado» que se recupera a mano,
   con sus imágenes y su contexto. Toca `ClaudeSession.write`, que cambió con el PR 38.
-
-**`fix/tests-on-windows`** — PR 43, abierto con `3c586413`: las suites pasan en Windows. Solo cambia tests.
-- **Hasta que se integre, las demás ramas siguen fallando en Windows** en esta lista, y solo un fallo fuera de ella es una
-  regresión. Kotlin (34): `AccountStoreTest` (12), `UndiffedEditsTest` (11), `CarryOnFlowTest` (2), `ProbeLeftoversTest` (2),
-  `TranscriptTokensTest` (2), `WorkTreeSnapshotsTest` (2), `OpenInEditorTest` (1), `QueueStoreTest` (1) y
-  `UsageFeaturesTest` (1). Relay: el enlace de `static.test.ts` (2 si existe su copia en `dist/`). `usage-service`: 9 de
-  `store.test.ts`, que borraban la carpeta con la base SQLite todavía abierta.
-- Suite: 1903 tests de Kotlin, 0 fallos en Windows y en Linux; relay y `usage-service` sin fallos en los dos. macOS, sin
-  probar. Revisada por Neon y aprobada por el experto.
-- Límite: sin el privilegio de crear enlaces simbólicos, los dos tests de enlaces de `ProbeLeftoversTest` pasan en Windows sin
-  comprobar nada.
-- `fakeCommand` y `fakeCli` ya están en el original con el mismo texto (llegaron con el PR 46): no cambiarlos en esta rama, o chocará.
-- El git falso de `WorkTreeSnapshotsTest` es un alias de git y no un proceso Java: con Java, la clase tardaba 30 s.
 
 **`fix/restore-tab-first-turn`** — validada (`2729b2d`): probada en vivo y aprobada por el usuario; en espera del PR.
 - Causa: la lista de pestañas se guardaba al enviar el primer mensaje, antes de que el CLI diera el id de la
@@ -561,14 +546,14 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   real, pero lo borrado no se recupera.
 - Enfoque a valorar: `isOther` sí da `true`. Con él, borrar la *junction* sin entrar (`preVisitDirectory`, `SKIP_SUBTREE`) y no
   tratarla como carpeta en `isRealDirectory`. Test en Windows con `mklink /J`, que no pide privilegio.
-- Independiente de las demás ramas; `fix/tests-on-windows` toca su mismo test.
+- Independiente de las demás ramas.
 
 **`fix/snapshots-git-timeout`** — un git colgado puede retener las instantáneas más allá de su plazo (`TIMEOUT_MS`, 15 s).
 - Causa: `WorkTreeSnapshots.stream` llama a `destroyForcibly` solo sobre el proceso directo. Si git lanzó otro (un filtro, LFS), ese
   hijo conserva abierta la salida y la lectura no termina; `take` espera con el cerrojo de la carpeta tomado.
 - Leído en el código por Neon y el experto, no reproducido. Primero, un test que lo reproduzca con un hijo que siga vivo.
 - Enfoque a valorar: terminar también los descendientes (`ProcessHandle.descendants`), recogidos antes de matar al padre.
-- Independiente de las demás ramas; `fix/tests-on-windows` toca su mismo test.
+- Independiente de las demás ramas.
 
 **`feat/timeline-whole-conversation`** — validada (`6265f877`): un punto por mensaje desde que se abre la conversación, hueco si aún
 no está cargado, y una lista numerada con búsqueda en lugar del resumen. Probada en vivo y aprobada por el usuario.
@@ -677,29 +662,12 @@ Probada en vivo y aprobada por el usuario.
   partes, y `rerere` lo recuerda.
 - Con todo lo pendiente (`0.13.80-fork.ab508fd2`): 2088 tests de Kotlin, 0 fallos en Linux, y 2089 del webview.
 
-**`fix/second-device-key`** — PR 48, abierto con `14b87275`: emparejar un dispositivo borraba la clave del anterior. Probada en vivo y aprobada por el usuario.
-- Causa: `RemoteKeys` guardaba todas las claves con el mismo nombre de servicio, y el KeePass de la plataforma conserva una entrada por
-  nombre. El anterior seguía en la lista, funcionaba hasta reconectar y después no recibía respuesta. Ya pasa en el original.
-- Visto en PhpStorm 2026.3 en Windows (2026-12-28) y reproducido con la clase de la plataforma. En los tests falla también en Linux con
-  el código original, porque su almacén es el mismo KeePass en memoria. El llavero de macOS y libsecret, sin probar.
-- Hecho: un nombre de servicio por dispositivo; el antiguo se lee y se borra al revocar, pero no se escribe. Solo reanuda quien está en
-  la lista (`RemoteState.isPaired`), y a quien está sin clave se le dice que se empareje de nuevo.
-- En el cliente: ese aviso se mantiene hasta que el IDE acepta el dispositivo (`refused` en `link.ts`), y volver a emparejar reemplaza la
-  conexión anterior (`onPaired` en `mobile/App.tsx`, sin test propio). Necesita desplegar el relay. Notas en `remote-access.md`.
-- Límites aceptados: las claves ya borradas no se recuperan; y con una versión anterior del plugin no conectan los dispositivos
-  emparejados con esta, hasta que se actualice otra vez.
-- Revisada por Neon y aprobada por el experto. Suite: 2011 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1985 del
-  webview. Con todo lo pendiente (`0.13.80-fork.79285128`): 2097 de Kotlin, 0 fallos en Linux y en Windows, y 2094 del webview.
-- Probada en vivo con `0.13.80-fork.79285128` (2026-12-29), en PhpStorm 2026.3 en Windows: el teléfono, emparejado antes que el
-  navegador, volvió solo tras reiniciar el IDE. Sin probar: un IDE en Linux y macOS.
-- El PR no menciona `fix/revoke-during-resume`, por ser de seguridad y no tener arreglo todavía.
-
 **`fix/revoke-during-resume`** — una reconexión en curso puede sobrevivir a la revocación.
 - Causa: `RemoteAgent.sessionInit` lee la clave y más abajo instala la sesión (`sessions.offer`). Si `revoke` entra en medio, la sesión se
   instala después de cerrarla y vive en memoria hasta reiniciar el IDE. El `state.remember` del final también puede devolverlo a la lista.
 - Ya pasa en el original. Encontrado por Neon y el experto, y comprobado leyendo el código; no reproducido.
 - Enfoque a valorar: un cerrojo común con `revoke`, y volver a mirar la lista justo antes de instalar la sesión.
-- Depende de `fix/second-device-key` (`isPaired`).
+- Se apoya en el PR 48, ya integrado (`isPaired`). Ese PR no menciona este fallo, por ser de seguridad y no tener arreglo todavía.
 
 **`fix/remote-state-threads`** — `RemoteState` no protege sus listas (`devices`, `revoked`).
 - Las tramas llegan por el hilo del WebSocket, y aprobar o revocar, por otro. Un choque lanza una excepción que sale de
@@ -719,9 +687,7 @@ git merge --no-edit fix/restore-tab-first-turn
 git merge --no-edit fix/webview-freeze
 git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/markdown-file-links
-git merge --no-edit fix/tests-on-windows
 git merge --no-edit fix/remote-desktop-composer
-git merge --no-edit fix/second-device-key
 git merge --no-edit feat/timeline-whole-conversation
 git merge --no-commit feat/turn-spend   # choca con las dos anteriores y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
