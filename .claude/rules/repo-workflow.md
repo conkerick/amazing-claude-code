@@ -270,6 +270,9 @@ Cola (actualizar en el mismo commit en que cambia):
 | 32 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
 | 33 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
 | 34 | `fix/remote-desktop-composer` | Validada y probada en vivo, en espera del PR: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, y el punto de las pestañas salía siempre gris |
+| 35 | `fix/second-device-key` | Subida y con las suites en verde, **pendiente de la prueba en vivo**: emparejar un dispositivo borraba la clave del anterior, que se quedaba en «conectando» |
+| 36 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
+| 37 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
 
 ### Contexto para retomar
 
@@ -561,8 +564,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`ab508fd2`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary ab508fd2 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
+  `fork/test` (`79285128`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 79285128 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
   git apply --index` (solo esos dos: los demás de la carpeta llevan conflictos y no se aplicarían), y anotar aquí el merge nuevo. De las dos ramas, la que se publique después la lleva en su PR.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
   PR 36 dejó la línea de tiempo desactivada por defecto. La pregunta va en la descripción:
@@ -709,6 +712,36 @@ Probada en vivo y aprobada por el usuario.
   partes, y `rerere` lo recuerda.
 - Con todo lo pendiente (`0.13.80-fork.ab508fd2`): 2088 tests de Kotlin, 0 fallos en Linux, y 2089 del webview.
 
+**`fix/second-device-key`** — subida (`38d97d67`, `c8c8486e`), pendiente de la prueba en vivo: emparejar un dispositivo borraba la clave
+del anterior.
+- Causa: `RemoteKeys` guardaba todas las claves con el mismo nombre de servicio, y el KeePass de la plataforma conserva una entrada por
+  nombre. El anterior seguía en la lista, funcionaba hasta reconectar y después no recibía respuesta. Ya pasa en el original.
+- Visto en PhpStorm 2026.3 en Windows (2026-12-28) y reproducido con la clase de la plataforma. En los tests falla también en Linux con
+  el código original, porque su almacén es el mismo KeePass en memoria. El llavero de macOS y libsecret, sin probar.
+- Hecho: un nombre de servicio por dispositivo; el antiguo se lee y se borra al revocar, pero no se escribe. Solo reanuda quien está en
+  la lista (`RemoteState.isPaired`), y a quien está sin clave se le dice que se empareje de nuevo.
+- En el cliente: ese aviso se mantiene hasta que el IDE acepta el dispositivo (`refused` en `link.ts`), y volver a emparejar reemplaza la
+  conexión anterior (`onPaired` en `mobile/App.tsx`, sin test propio). Necesita desplegar el relay. Notas en `remote-access.md`.
+- Límites aceptados: las claves ya borradas no se recuperan; y con una versión anterior del plugin no conectan los dispositivos
+  emparejados con esta, hasta que se actualice otra vez.
+- Revisada por Neon y aprobada por el experto. Suite: 1995 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1971 del
+  webview. Con todo lo pendiente (`0.13.80-fork.79285128`): 2097 de Kotlin, 0 fallos en Linux y en Windows, y 2094 del webview.
+- Falta: con dos dispositivos emparejados, reiniciar el IDE y ver que vuelven los dos; revocar uno y que el otro siga; y volver a
+  emparejar sin «Olvidar». Después, el borrador del PR.
+
+**`fix/revoke-during-resume`** — una reconexión en curso puede sobrevivir a la revocación.
+- Causa: `RemoteAgent.sessionInit` lee la clave y más abajo instala la sesión (`sessions.offer`). Si `revoke` entra en medio, la sesión se
+  instala después de cerrarla y vive en memoria hasta reiniciar el IDE. El `state.remember` del final también puede devolverlo a la lista.
+- Ya pasa en el original. Encontrado por Neon y el experto, y comprobado leyendo el código; no reproducido.
+- Enfoque a valorar: un cerrojo común con `revoke`, y volver a mirar la lista justo antes de instalar la sesión.
+- Depende de `fix/second-device-key` (`isPaired`).
+
+**`fix/remote-state-threads`** — `RemoteState` no protege sus listas (`devices`, `revoked`).
+- Las tramas llegan por el hilo del WebSocket, y aprobar o revocar, por otro. Un choque lanza una excepción que sale de
+  `RelayLink.onBinary` (`onSuccess(onFrame)` queda fuera del `runCatching`), y la línea se corta y reconecta.
+- Ya pasa en el original. Leído en el código, no reproducido.
+- Enfoque a valorar: proteger `RemoteState` y capturar en `onBinary` lo que lance `onFrame`. Mirar si va con la anterior.
+
 ## Probar juntas las ramas pendientes
 
 `fork/test` es la rama para probar el plugin y el relay propio con todo lo pendiente a la vez: `main` más cada
@@ -724,6 +757,7 @@ git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/markdown-file-links
 git merge --no-edit fix/tests-on-windows
 git merge --no-edit fix/remote-desktop-composer
+git merge --no-edit fix/second-device-key
 git merge --no-edit feat/timeline-whole-conversation
 git merge --no-commit feat/turn-spend   # choca con las dos anteriores y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
