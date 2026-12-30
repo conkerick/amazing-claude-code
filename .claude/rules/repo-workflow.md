@@ -271,6 +271,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 33 | `fix/remote-desktop-composer` | Subida, **falta la prueba en vivo de cerrar y abrir la app**: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, el punto de las pestañas salía siempre gris, y lo escrito se perdía o pasaba a otra conversación al cambiar |
 | 34 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
 | 35 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
+| 36 | `fix/command-title-purpose` | Plan listo y medido, sin empezar (pospuesta por el usuario el 2026-12-30): el título de una conversación que empieza con un comando no dice qué trabajo es («Fase actual…» en vez de «Revisión de la fase…») |
 
 ### Contexto para retomar
 
@@ -712,6 +713,30 @@ IDE; se notó porque lo escrito en el editor salía con retraso. Probada en vivo
   confirmó que la nieve se pausa. Sin probar: el arrastre de pestañas, un valor del registro
   menor de 30, un IDE en Linux y macOS.
 - El usuario descartó por ahora el interruptor de la decoración (2026-12-30).
+
+**`fix/command-title-purpose`** — `/review fase actual del plan de facturación` se titula «Fase actual plan de facturación»: falta que es una
+revisión. Ya pasa en el original.
+- Causa: `SessionTitle.describeCommand` solo envía `the /review command: <argumentos>`. El modelo que pone el título no ve la conversación ni
+  el comando. La descripción que `ClaudeCommandHints` ya lee del disco no llega hasta ahí.
+- **Enviar solo la descripción, o el comando entero, no cambia el título.** Hay que pedir además que nombre el tipo de trabajo. Textos medidos
+  en 2.1.358, como párrafos aparte detrás de la frase actual:
+  - con descripción: `What the /review command does: <descripción>` y `When that says what kind of work this is, name it in the title together
+    with the subject.` → «Revisión fase plan de facturación»;
+  - sin ella: `When the name of the command says what kind of work this is, name it in the title together with the subject.` → `/code-review`
+    da «Code review plan de facturación».
+- Un comando genérico (`/working-steps`) o de nombre opaco (`/cp`) sigue dando el tema de los argumentos. Con `persist: true`, como lo envía
+  el panel, funciona igual (un intento por caso). El idioma sigue casi siempre al de los argumentos. Sin argumentos ni descripción, el título sigue
+  siendo «/code-review command».
+- Plan, aprobado por el experto:
+  - `SessionTitle.describe(text, purposeOf)`: descripción en una línea y de 300 caracteres como máximo; una vacía cuenta como que no hay. El tope
+    de 1000 se mantiene y ceden los argumentos, nunca la instrucción del final. Con `/` en el nombre (una ruta) o más de 100 caracteres, la
+    frase de hoy.
+  - `ProjectCatalog`: guardar `scan.hints` en un campo `@Volatile` junto a `hintStamp = scan.stamp`, después de la guarda del escaneo incompleto
+    y antes de salir porque nada cambió. `commandDescription(name)`: primero el disco, sin los `user-invocable: false`, y luego `added.all()`.
+  - Llega a `ClaudeSession` como `titleWanted`: por `ClaudeSessions` y `ClaudeSessionHub`.
+  - Tests en `SessionTitleTest` (cambian los que comparan la frase exacta) y nota en `tab-names.md`.
+- Toca la misma función que `fix/command-image-placeholder`: mirar si van juntas. Scripts de medición en `build/title-probe` (locales, sin
+  versionar).
 
 ## Probar juntas las ramas pendientes
 
