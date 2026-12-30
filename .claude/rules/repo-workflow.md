@@ -267,7 +267,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 29 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
 | 30 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
 | 31 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
-| 32 | `fix/remote-desktop-composer` | Subida, **falta la prueba en vivo del borrador**: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, el punto de las pestañas salía siempre gris, y lo escrito se perdía o pasaba a otra conversación al cambiar |
+| 32 | `fix/remote-desktop-composer` | Subida, **falta la prueba en vivo de cerrar y abrir la app**: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, el punto de las pestañas salía siempre gris, y lo escrito se perdía o pasaba a otra conversación al cambiar |
 | 33 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
 | 34 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
 | 35 | `fix/panel-frame-rate` | Validada y probada en vivo, en espera del PR: con dos paneles abiertos se escribía con retraso en el editor, porque cada animación pedía 120 imágenes por segundo |
@@ -514,8 +514,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`4bef61a9`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary 4bef61a9 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
+  `fork/test` (`2248b5da`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 2248b5da -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
   git apply --index` (solo esos dos: los demás de la carpeta llevan conflictos y no se aplicarían), y anotar aquí el merge nuevo. Al traer el original a
   esta rama, la corrección va en ese mismo merge, y entonces deja de hacer falta en `fork/test`.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
@@ -644,7 +644,7 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
   la lista.
 
 **`fix/remote-desktop-composer`** — el campo de mensaje del cliente del relay. Lo del navegador de un PC (`1adba7c6`, `4df04a23`), probado en vivo y
-aprobado por el usuario; el borrador por conversación (`4c17ca75`), a falta de la prueba en vivo.
+aprobado por el usuario; el borrador por conversación (`4c17ca75`), también; que sobreviva al cierre de la app (`0751765b`), a falta de la prueba en vivo.
 - Causas: el campo del teléfono no atendía ni el teclado ni el pegado, y el ajuste de la tecla de envío no salía del IDE (`init` no se
   envía fuera). El punto gris era otro fallo: `.tabDot` iba en el CSS después de los colores de estado y los tapaba.
 - Hecho: pegar y arrastrar imágenes; Ctrl/Cmd+Enter envía siempre; Enter envía solo en un PC y si el IDE está así (mensaje nuevo
@@ -657,15 +657,19 @@ aprobado por el usuario; el borrador por conversación (`4c17ca75`), a falta de 
 - **Borrador por conversación** (2026-12-30), con el teléfono y con el PC: lo escrito se perdía al salir a otra pantalla, y al cambiar de
   pestaña aparecía en la otra conversación, listo para enviarse allí. Ya pasa en el original.
   - Hecho: un `Map` en memoria por conversación y por escenario en marcha (`mobile/drafts.ts`), con `key` en `Composer`; el texto va además
-    a `sessionStorage`, una clave por borrador. `fill` se consume al aplicarse, y `refill` ya no pasa por el estado de `Thread`.
+    a `localStorage`, una clave por borrador, y se borra al vaciar el campo, al olvidar el IDE o a los 14 días sin editarlo. `fill` se consume al aplicarse, y `refill` ya no pasa por el estado de `Thread`.
   - Límites aceptados: una imagen que aún se comprime al salir se descarta; las imágenes no sobreviven a una recarga; un texto de más de
-    100 000 caracteres, o escrito con el espacio del navegador lleno, solo vive en memoria.
+    100 000 caracteres, o escrito con el espacio del navegador lleno, solo vive en memoria; con dos ventanas gana lo último escrito; y el
+    borrador de una pestaña `main` cerrada puede aparecer en otra `main` vacía, porque es el único identificador que se repite.
   - Descartado: una espera antes de guardar (tras una recarga volvería un texto ya enviado) y guardar todos los borradores en una sola
-    clave (uno que no cabe borraba los demás).
-  - Revisado por Neon y aprobado por el experto. Suite de la rama: 1986 del webview; sin cambios de Kotlin. 33 comprobaciones en un Chrome sin
-    ventana, con `Thread` y `ScenarioRun` reales. Con todo lo pendiente: 2101 del webview.
-  - **Falta en vivo**, con el relay de `fork/test` (`4bef61a9`): salir y volver en un teléfono, si el teclado se cierra al cambiar de pestaña, y
-    el dictado tras cambiar de conversación.
+    clave (uno que no cabe borraba los demás); `sessionStorage`, que se pierde al cerrar la app instalada (visto por el usuario); borrarlos
+    al recibir `revoked`: ese aviso se puede falsificar, y las claves del emparejamiento también se quedan hasta «Forget»; y purgar según las
+    pestañas del IDE: una recién creada desde el teléfono aún no figura.
+  - Revisado dos veces por Neon y aprobado por el experto. Suite de la rama: 1989 del webview; sin cambios de Kotlin. 33 comprobaciones en un
+    Chrome sin ventana, con `Thread` y `ScenarioRun` reales, y otra cerrando el navegador del todo. Con todo lo pendiente: 2104 del webview.
+  - Probado en vivo con el relay de `fork/test` (`4bef61a9`, 2026-12-30), confirmado por el usuario: el borrador por conversación.
+  - **Falta en vivo**, con el relay de `fork/test` (`2248b5da`): cerrar y abrir la app instalada. Sin confirmar: si el teclado del teléfono se
+    cierra al cambiar de pestaña, y el dictado tras cambiar de conversación.
 - Visto de paso, sin tocar: en un escenario en marcha el dictado no recibe token (`askForToken` en `App.tsx` solo lo pide desde una
   conversación). Leído en el código, no reproducido.
 - Revisada por Neon y aprobada por el experto. Suite: 1986 tests de Kotlin, 0 fallos en Linux (en Windows, sin ejecutar); 1980 del
