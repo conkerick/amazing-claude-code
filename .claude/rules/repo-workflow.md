@@ -557,7 +557,7 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
 - Enfoque a valorar: terminar también los descendientes (`ProcessHandle.descendants`), recogidos antes de matar al padre.
 - Independiente de las demás ramas.
 
-**`feat/timeline-whole-conversation`** — validada (`6265f877`): un punto por mensaje desde que se abre la conversación, hueco si aún
+**`feat/timeline-whole-conversation`** — validada (`6265f877`) y al día con el original (`45e8ec34`, 2026-12-30): un punto por mensaje desde que se abre la conversación, hueco si aún
 no está cargado, y una lista numerada con búsqueda en lugar del resumen. Probada en vivo y aprobada por el usuario.
 - Causa: al reabrir solo se carga el final (60 mensajes o 512 mil caracteres) y los puntos salían solo de lo cargado. En 566
   conversaciones reales, 412 no caben y en 229 se veía un mensaje o ninguno (simulación aproximada del corte).
@@ -576,7 +576,7 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
 - Revisada dos veces por Neon y aprobada por el experto. Descartado: quitar la lista del mensaje que va al teléfono, que la ignora
   (1-8 KB); no leer los mensajes cuando no se usan (35 ms de 5148 al abrir 150 conversaciones); y el patrón combobox completo para
   lectores de pantalla, que el panel no usa en ningún buscador.
-- Suite: 1909 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows; 1982 del webview. Comparados 999 mensajes de 260
+- Suite: 2017 tests de Kotlin, 0 fallos en Linux y en Windows; 2011 del webview. Comparados 999 mensajes de 260
   conversaciones reales: el mismo texto antes y después de cargar. Con todo lo pendiente: 1990 de Kotlin, 0 fallos en Linux y en
   Windows, y 2058 del webview.
 - Probada en vivo con `0.13.79-fork.timeline-list3` (2026-12-24), compilada antes del commit y con el mismo código que `5e7473ea`. En el
@@ -666,15 +666,15 @@ aprobado por el usuario; el borrador por conversación (`4c17ca75`), también; q
     clave (uno que no cabe borraba los demás); `sessionStorage`, que se pierde al cerrar la app instalada (visto por el usuario); borrarlos
     al recibir `revoked`: ese aviso se puede falsificar, y las claves del emparejamiento también se quedan hasta «Forget»; y purgar según las
     pestañas del IDE: una recién creada desde el teléfono aún no figura.
-  - Revisado dos veces por Neon y aprobado por el experto. Suite de la rama: 1989 del webview; sin cambios de Kotlin. 33 comprobaciones en un
+  - Revisado dos veces por Neon y aprobado por el experto. Sin cambios de Kotlin. 33 comprobaciones en un
     Chrome sin ventana, con `Thread` y `ScenarioRun` reales, y otra cerrando el navegador del todo. Con todo lo pendiente: 2104 del webview.
   - Probado en vivo con el relay de `fork/test` (`4bef61a9`, 2026-12-30), confirmado por el usuario: el borrador por conversación.
   - **Falta en vivo**, con el relay de `fork/test` (`2248b5da`): cerrar y abrir la app instalada. Sin confirmar: si el teclado del teléfono se
     cierra al cambiar de pestaña, y el dictado tras cambiar de conversación.
 - Visto de paso, sin tocar: en un escenario en marcha el dictado no recibe token (`askForToken` en `App.tsx` solo lo pide desde una
   conversación). Leído en el código, no reproducido.
-- Revisada por Neon y aprobada por el experto. Suite: 1986 tests de Kotlin, 0 fallos en Linux (en Windows, sin ejecutar); 1980 del
-  webview; y 34 comprobaciones en un Chrome sin ventana, con pegado y arrastre simulados.
+- Al día con el original (`bc3376d4`, 2026-12-30). Revisada por Neon y aprobada por el experto. Suite: 2011 tests de Kotlin, 0 fallos en
+  Linux y en Windows; 2008 del webview; y 34 comprobaciones en un Chrome sin ventana, con pegado y arrastre simulados.
 - Probada en vivo con `0.13.80-fork.ab508fd2` y el relay de `fork/test` (2026-12-28), confirmada por el usuario. Sin probar: Safari y
   macOS.
 - **Riesgo**: choca con `feat/turn-spend` en `ClaudeSessionHub.kt`, `RemoteFeed.kt`, `facts.ts` y `facts.test.ts`; se conservan las dos
