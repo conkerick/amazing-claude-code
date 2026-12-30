@@ -23,6 +23,7 @@ import {
 } from '../../feed/usage'
 import { useNow } from '../../hooks/useNow'
 import { encodeImage, IMAGE_MINIMUM, pastedFiles, saysNotPicture, type PhotoRoad, type PickedImage } from '../images'
+import { keepDraft, type Drafts } from '../drafts'
 import { phoneCommands, type ProjectFacts } from '../facts'
 import { Limits } from './Limits'
 import { voiceJoin, voiceMessage } from '../../feed/voice'
@@ -43,6 +44,12 @@ export interface OutgoingPrompt {
 }
 
 interface ComposerProps {
+  /**
+   * What every field holds unsent, and which of them this one is. Read once, on the way in: a field for
+   * another [draftKey] is another field, so the caller gives it as the `key` too.
+   */
+  drafts: Drafts
+  draftKey: string
   facts: ProjectFacts
   /** How big this machine lets a photo be - see PhotoRoad. */
   photos: PhotoRoad
@@ -72,6 +79,8 @@ interface ComposerProps {
    * SideQuestionCard). A new [nonce] is a new request, so the same question can be put back twice.
    */
   fill?: { text: string; nonce: number }
+  /** The text is in the field - it is not to be put into the next conversation's one as well. */
+  onFilled?: () => void
   /** What was sent here and not yet confirmed by the IDE - see mobile/outbox.ts. */
   unsent: { item: Unconfirmed; state: Exclude<UnconfirmedState, 'quiet'> }[]
   onRetry: (id: string) => void
@@ -206,6 +215,8 @@ const MeterValue = ({ ring }: { ring: RingFacts }) =>
  * leave the explanation about nine characters.
  */
 export const Composer = ({
+  drafts,
+  draftKey,
   facts,
   photos,
   context,
@@ -223,6 +234,7 @@ export const Composer = ({
   onSend,
   onQueue,
   fill,
+  onFilled,
   unsent,
   onRetry,
   onDiscard,
@@ -235,15 +247,20 @@ export const Composer = ({
 }: ComposerProps) => {
   const t = useT()
   const now = useNow()
-  const [draft, setDraft] = useState('')
-  const [caret, setCaret] = useState(0)
-  const [attached, setAttached] = useState<PickedImage[]>([])
+  const [draft, setDraft] = useState(() => drafts.get(draftKey)?.text ?? '')
+  const [caret, setCaret] = useState(draft.length)
+  const [attached, setAttached] = useState<PickedImage[]>(() => drafts.get(draftKey)?.images ?? [])
   /** The same list as it stands this instant - a batch of photos begins after the render that queued it. */
-  const attachedNow = useRef<PickedImage[]>([])
+  const attachedNow = useRef<PickedImage[]>(attached)
   const keepAttached = useCallback((images: PickedImage[]) => {
     attachedNow.current = images
     setAttached(images)
   }, [])
+
+  // From an effect and nowhere else: a batch of photos that ends after this field is gone must not write its
+  // old list over what the conversation holds by then. Such a photo is dropped.
+  useEffect(() => keepDraft(drafts, draftKey, { text: draft, images: attached }), [drafts, draftKey, draft, attached])
+
   /** Batches still being made smaller, one after another: side by side each would spend the whole budget. */
   const [encoding, setEncoding] = useState(0)
   const batches = useRef<Promise<void>>(Promise.resolve())
@@ -287,6 +304,8 @@ export const Composer = ({
   useEffect(() => {
     if (fillNonce === undefined || fillText.current === undefined) return
     setDraft(fillText.current)
+    onFilled?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fillNonce])
   const [attachError, setAttachError] = useState('')
 

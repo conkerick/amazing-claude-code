@@ -31,7 +31,7 @@ it.each([
   const Conversation = () => (
     <Thread
       {...inventory} feed={state} cards={useCardState()} voice={useDictation({ requestToken: noop })}
-      chat="main" sessionId="main" title="" project="" siblings={[]} facts={emptyFacts()} photos={ROOMY}
+      chat="main" drafts={new Map()} sessionId="main" title="" project="" siblings={[]} facts={emptyFacts()} photos={ROOMY}
       connected loading={false} side={NO_THREAD} unsent={[]} quotes={[]} earlierPages={0} pins={[]}
       onSend={noop} onQueue={noop} onAsideCancel={noop} onAsideAgain={noop} onAsideClose={noop}
       onRetry={noop} onDiscard={noop} onUnqueue={noop} onCancelCarryOn={noop} onDropQuote={noop}
