@@ -30,7 +30,7 @@ import {
   tickFeed,
   type MobileFeed,
 } from './feed'
-import { loadDrafts } from './drafts'
+import { forgetDrafts, loadDrafts } from './drafts'
 import { Link, type LinkState, type SessionLaunch } from './link'
 import {
   confirmed,
@@ -257,7 +257,7 @@ export const App = () => {
   const [quotes, setQuotes] = useState<Record<string, string[]>>({})
 
   /** What is written and not sent, by chat and by scenario run - see drafts.ts. */
-  const [drafts] = useState(() => loadDrafts())
+  const [drafts] = useState(() => loadDrafts(Date.now()))
 
   /**
    * The side questions of each conversation, by chat - `/btw`, with the panel's rules (see feed/side).
@@ -1839,13 +1839,14 @@ export const App = () => {
     delete links.current[agentId]
 
     void forgetAgent(agentId)
+    forgetDrafts(drafts, agentId)
     setAgents((current) => current.filter((one) => one.agentId !== agentId))
     setInventories((current) => {
       const rest = { ...current }
       delete rest[agentId]
       return rest
     })
-  }, [agents])
+  }, [agents, drafts])
 
   /**
    * Open a past conversation, in a tab of its own.

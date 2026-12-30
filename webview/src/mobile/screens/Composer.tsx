@@ -259,7 +259,10 @@ export const Composer = ({
 
   // From an effect and nowhere else: a batch of photos that ends after this field is gone must not write its
   // old list over what the conversation holds by then. Such a photo is dropped.
-  useEffect(() => keepDraft(drafts, draftKey, { text: draft, images: attached }), [drafts, draftKey, draft, attached])
+  useEffect(
+    () => keepDraft(drafts, draftKey, { text: draft, images: attached }, Date.now()),
+    [drafts, draftKey, draft, attached],
+  )
 
   /** Batches still being made smaller, one after another: side by side each would spend the whole budget. */
   const [encoding, setEncoding] = useState(0)
