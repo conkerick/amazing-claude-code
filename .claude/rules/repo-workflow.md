@@ -229,16 +229,16 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abiertos ahora: los PR 44 y 45 (2026-12-26), los dos a la vez como excepción aprobada por el usuario. No se publica otro hasta que
-se resuelvan.
+Abiertos ahora: los PR 44 y 45 (2026-12-26) y el 49 (2026-12-30), los tres a la vez como excepción aprobada por el usuario. No se
+publica otro hasta que se resuelvan.
 
 Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
 | 1 | `fix/webview-freeze` | **PR 45 abierto** (2026-12-26): si `cef_server` deja de responder, el panel congela el IDE entero |
-| 2 | `fix/panel-frame-rate` | **Siguiente PR**. Validada y probada en vivo: cualquier animación del panel ocupaba casi entero el hilo de interfaz del IDE (92-95% de un núcleo con dos paneles), porque pedía 120 imágenes por segundo; se notó al escribir en el editor |
-| 3 | `fix/command-behind-text` | Validada y al día con el original, en espera del PR: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
+| 2 | `fix/panel-frame-rate` | **PR 49 abierto** (2026-12-30): cualquier animación del panel ocupaba casi entero el hilo de interfaz del IDE (92-95% de un núcleo con dos paneles), porque pedía 120 imágenes por segundo; se notó al escribir en el editor |
+| 3 | `fix/command-behind-text` | **Siguiente PR**, cuando se resuelvan los abiertos. Validada y al día con el original: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 4 | `fix/markdown-file-links` | **PR 44 abierto** (2026-12-26): un enlace Markdown a un archivo se ve con corchetes y ruta, y no se puede pulsar |
 | 5 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
 | 6 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
@@ -693,8 +693,8 @@ aprobado por el usuario; el borrador por conversación (`4c17ca75`), también; q
 - Ya pasa en el original. Leído en el código, no reproducido.
 - Enfoque a valorar: proteger `RemoteState` y capturar en `onBinary` lo que lance `onFrame`. Mirar si va con la anterior.
 
-**`fix/panel-frame-rate`** — validada (`8a471718`, `e595d6b0`, `3a55bc45`) y probada en vivo, en espera del PR: el panel ocupaba el hilo de
-interfaz del IDE y lo escrito en el editor salía con retraso.
+**`fix/panel-frame-rate`** — PR 49, abierto con `3a55bc45`: cualquier animación del panel ocupaba casi entero el hilo de interfaz del
+IDE; se notó porque lo escrito en el editor salía con retraso. Probada en vivo y aprobada por el usuario.
 - Causa: cada imagen de la página es un repintado en ese hilo, común a todas las ventanas. 2026.3 subió el límite de la plataforma
   a 120 (`ide.browser.jcef.osr.framerate`), y lo alcanza cualquier animación sin fin, hasta el punto de una pestaña trabajando.
 - Medido en PhpStorm 2026.3 en Windows, con dos paneles: 92-95% del hilo a 120 y 32-36% a 30 (con la clave del registro, que
@@ -712,8 +712,6 @@ interfaz del IDE y lo escrito en el editor salía con retraso.
   confirmó que la nieve se pausa. Sin probar: el arrastre de pestañas, un valor del registro
   menor de 30, un IDE en Linux y macOS.
 - El usuario descartó por ahora el interruptor de la decoración (2026-12-30).
-- Borrador del PR en `build/pr-panel-frame-rate.md` (local, sin versionar), completo. Antes de publicarlo, la «Comprobación antes de
-  abrir un PR».
 
 ## Probar juntas las ramas pendientes
 
