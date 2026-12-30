@@ -270,7 +270,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 32 | `fix/remote-desktop-composer` | Subida, **falta la prueba en vivo del borrador**: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, el punto de las pestañas salía siempre gris, y lo escrito se perdía o pasaba a otra conversación al cambiar |
 | 33 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
 | 34 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
-| 35 | `fix/panel-frame-rate` | Lista y subida, **falta la prueba en vivo en 2026.3**: con dos paneles abiertos se escribía con retraso en el editor, porque cada animación pedía 120 imágenes por segundo |
+| 35 | `fix/panel-frame-rate` | Validada y probada en vivo, en espera del PR: con dos paneles abiertos se escribía con retraso en el editor, porque cada animación pedía 120 imágenes por segundo |
 
 ### Contexto para retomar
 
@@ -689,7 +689,7 @@ aprobado por el usuario; el borrador por conversación (`4c17ca75`), a falta de 
 - Ya pasa en el original. Leído en el código, no reproducido.
 - Enfoque a valorar: proteger `RemoteState` y capturar en `onBinary` lo que lance `onFrame`. Mirar si va con la anterior.
 
-**`fix/panel-frame-rate`** — lista (`8a471718`, `e595d6b0`, `3a55bc45`), a falta de la prueba en vivo: el panel ocupaba el hilo de
+**`fix/panel-frame-rate`** — validada (`8a471718`, `e595d6b0`, `3a55bc45`) y probada en vivo, en espera del PR: el panel ocupaba el hilo de
 interfaz del IDE y lo escrito en el editor salía con retraso.
 - Causa: cada imagen de la página es un repintado en ese hilo, común a todas las ventanas. 2026.3 subió el límite de la plataforma
   a 120 (`ide.browser.jcef.osr.framerate`), y lo alcanza cualquier animación sin fin, hasta el punto de una pestaña trabajando.
@@ -703,10 +703,13 @@ interfaz del IDE y lo escrito en el editor salía con retraso.
   lleva ajustes. Si se retoma, que apague todo y no solo la nieve, y en otra rama.
 - Revisada dos veces por Neon y aprobada por el experto. Suite: 2013 tests de Kotlin, 0 fallos en Windows y en Linux; 1985 del
   webview. El descanso, comprobado en Chrome con el harness. Con todo lo pendiente: 2099 y 2094.
-- **Falta**: instalar `0.13.80-fork.707c0eb1` (en Kotlin, `fork/test` sigue igual), poner la clave en **120** (estaba en 30) y reiniciar. Cada página debe dar unas 30
-  imágenes por segundo (`requestAnimationFrame`, por el puerto `ide.browser.jcef.debug.port`), y el hilo quedar cerca del 34%. Mirar
-  también que la nieve se apague, el arrastre de pestañas y el paso del mouse por los menús.
-- Borrador del PR en `build/pr-panel-frame-rate.md` (local, sin versionar): completar `Tested` con esa prueba.
+- Probada en vivo con `0.13.80-fork.707c0eb1` (2026-12-30), en PhpStorm 2026.3 en Windows y con el límite de la plataforma en 120:
+  30 imágenes por segundo en cada página; con dos paneles, 28-39% del hilo; con uno, 10-17%, y 4% o menos en reposo. El usuario
+  confirmó que la nieve se pausa. Sin probar: el arrastre de pestañas, un valor del registro
+  menor de 30, un IDE en Linux y macOS.
+- El usuario descartó por ahora el interruptor de la decoración (2026-12-30).
+- Borrador del PR en `build/pr-panel-frame-rate.md` (local, sin versionar), completo. Antes de publicarlo, la «Comprobación antes de
+  abrir un PR».
 
 ## Probar juntas las ramas pendientes
 
