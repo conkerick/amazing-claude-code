@@ -270,6 +270,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 32 | `fix/remote-desktop-composer` | Validada y probada en vivo, en espera del PR: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, y el punto de las pestañas salía siempre gris |
 | 33 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
 | 34 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
+| 35 | `fix/panel-frame-rate` | Lista y subida, **falta la prueba en vivo en 2026.3**: con dos paneles abiertos se escribía con retraso en el editor, porque cada animación pedía 120 imágenes por segundo |
 
 ### Contexto para retomar
 
@@ -513,8 +514,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`79285128`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary 79285128 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
+  `fork/test` (`707c0eb1`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 707c0eb1 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
   git apply --index` (solo esos dos: los demás de la carpeta llevan conflictos y no se aplicarían), y anotar aquí el merge nuevo. Al traer el original a
   esta rama, la corrección va en ese mismo merge, y entonces deja de hacer falta en `fork/test`.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
@@ -675,6 +676,25 @@ Probada en vivo y aprobada por el usuario.
 - Ya pasa en el original. Leído en el código, no reproducido.
 - Enfoque a valorar: proteger `RemoteState` y capturar en `onBinary` lo que lance `onFrame`. Mirar si va con la anterior.
 
+**`fix/panel-frame-rate`** — lista (`8a471718`, `e595d6b0`, `3a55bc45`), a falta de la prueba en vivo: el panel ocupaba el hilo de
+interfaz del IDE y lo escrito en el editor salía con retraso.
+- Causa: cada imagen de la página es un repintado en ese hilo, común a todas las ventanas. 2026.3 subió el límite de la plataforma
+  a 120 (`ide.browser.jcef.osr.framerate`), y lo alcanza cualquier animación sin fin, hasta el punto de una pestaña trabajando.
+- Medido en PhpStorm 2026.3 en Windows, con dos paneles: 92-95% del hilo a 120 y 32-36% a 30 (con la clave del registro, que
+  llena el mismo campo que el arreglo); 68% a 60. Notas en `panel-ui.md` y `holiday.md`.
+- Hecho: límite de 30 en `createBrowser` (`frameRate`), que respeta un valor menor del registro. La nieve y las luces descansan a los
+  30 s sin mouse ni teclas en el panel (`useResting`): con un panel a 30 eran el 18% del hilo, frente al 9% sin nada animado.
+- **En 2026.2 no se puede comprobar**: `RemoteBrowser` ignora el número y dibuja siempre a 30. En 2026.3 sí lo envía (visto en el
+  bytecode de las dos). Por eso se descartó llamar además a `setWindowlessFrameRate`.
+- No se hizo un interruptor para la decoración: con el descanso ya no hace falta por rendimiento, y `holiday.md` dice que esa capa no
+  lleva ajustes. Si se retoma, que apague todo y no solo la nieve, y en otra rama.
+- Revisada dos veces por Neon y aprobada por el experto. Suite: 2013 tests de Kotlin, 0 fallos en Windows y en Linux; 1985 del
+  webview. El descanso, comprobado en Chrome con el harness. Con todo lo pendiente: 2099 y 2094.
+- **Falta**: instalar `0.13.80-fork.707c0eb1`, poner la clave en **120** (estaba en 30) y reiniciar. Cada página debe dar unas 30
+  imágenes por segundo (`requestAnimationFrame`, por el puerto `ide.browser.jcef.debug.port`), y el hilo quedar cerca del 34%. Mirar
+  también que la nieve se apague, el arrastre de pestañas y el paso del mouse por los menús.
+- Borrador del PR en `build/pr-panel-frame-rate.md` (local, sin versionar): completar `Tested` con esa prueba.
+
 ## Probar juntas las ramas pendientes
 
 `fork/test` es la rama para probar el plugin y el relay propio con todo lo pendiente a la vez: `main` más cada
@@ -688,6 +708,7 @@ git merge --no-edit fix/webview-freeze
 git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/markdown-file-links
 git merge --no-edit fix/remote-desktop-composer
+git merge --no-edit fix/panel-frame-rate
 git merge --no-edit feat/timeline-whole-conversation
 git merge --no-commit feat/turn-spend   # choca con las dos anteriores y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
