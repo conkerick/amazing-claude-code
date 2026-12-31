@@ -229,104 +229,51 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abiertos ahora: los PR 44 y 45 (2026-12-26) y el 49 (2026-12-30), los tres a la vez como excepción aprobada por el usuario. No se
-publica otro hasta que se resuelvan.
+Abiertos ahora: ninguno. Los tres últimos (PR 44, 45 y 49) se integraron el 2026-12-31.
 
 Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| 1 | `fix/webview-freeze` | **PR 45 abierto** (2026-12-26): si `cef_server` deja de responder, el panel congela el IDE entero |
-| 2 | `fix/panel-frame-rate` | **PR 49 abierto** (2026-12-30): cualquier animación del panel ocupaba casi entero el hilo de interfaz del IDE (92-95% de un núcleo con dos paneles), porque pedía 120 imágenes por segundo; se notó al escribir en el editor |
-| 3 | `fix/command-behind-text` | **Siguiente PR**, cuando se resuelvan los abiertos. Validada y al día con el original: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
-| 4 | `fix/markdown-file-links` | **PR 44 abierto** (2026-12-26): un enlace Markdown a un archivo se ve con corchetes y ruta, y no se puede pulsar |
-| 5 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 6 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
-| 7 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
-| 8 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
-| 9 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
-| 10 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
-| 11 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
-| 12 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
-| 13 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
-| 14 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
-| 15 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
-| 16 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
-| 17 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
-| 18 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
-| 19 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
-| 20 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
-| 21 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
-| 22 | `feat/turn-spend` | Validada y probada en vivo, en espera del PR: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
-| 23 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
-| 24 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
-| 25 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
-| 26 | `feat/timeline-whole-conversation` | Validada y probada en vivo, en espera del PR: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados, y al pasar el mouse abre una lista numerada con búsqueda |
-| 27 | `fix/interrupted-tool-note` | Sin empezar: al reabrir una conversación, la marca del CLI «[Request interrupted by user for tool use]» sale como un mensaje de la persona |
-| 28 | `fix/scenario-title` | Sin empezar: al continuar un escenario con un mensaje normal, el título de la conversación se pide con las instrucciones del plugin delante |
-| 29 | `fix/command-image-placeholder` | Sin empezar: el «[Image #1]» de un comando enviado con imagen llega a la petición de título y a la búsqueda |
-| 30 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
-| 31 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
-| 32 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
-| 33 | `fix/remote-desktop-composer` | Subida, **falta la prueba en vivo de cerrar y abrir la app**: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, el punto de las pestañas salía siempre gris, y lo escrito se perdía o pasaba a otra conversación al cambiar |
-| 34 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
-| 35 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
-| 36 | `fix/command-title-purpose` | Plan listo y medido, sin empezar (pospuesta por el usuario el 2026-12-30): el título de una conversación que empieza con un comando no dice qué trabajo es («Fase actual…» en vez de «Revisión de la fase…») |
+| 1 | `fix/command-behind-text` | **Siguiente PR**. Validada: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
+| 2 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
+| 3 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
+| 4 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
+| 5 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
+| 6 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
+| 7 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
+| 8 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
+| 9 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
+| 10 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
+| 11 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
+| 12 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
+| 13 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
+| 14 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
+| 15 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
+| 16 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
+| 17 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
+| 18 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
+| 19 | `feat/turn-spend` | Validada y probada en vivo, en espera del PR: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
+| 20 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
+| 21 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
+| 22 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
+| 23 | `feat/timeline-whole-conversation` | Validada y probada en vivo, en espera del PR: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados, y al pasar el mouse abre una lista numerada con búsqueda |
+| 24 | `fix/interrupted-tool-note` | Sin empezar: al reabrir una conversación, la marca del CLI «[Request interrupted by user for tool use]» sale como un mensaje de la persona |
+| 25 | `fix/scenario-title` | Sin empezar: al continuar un escenario con un mensaje normal, el título de la conversación se pide con las instrucciones del plugin delante |
+| 26 | `fix/command-image-placeholder` | Sin empezar: el «[Image #1]» de un comando enviado con imagen llega a la petición de título y a la búsqueda |
+| 27 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
+| 28 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
+| 29 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
+| 30 | `fix/remote-desktop-composer` | Subida, **falta la prueba en vivo de cerrar y abrir la app**: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, el punto de las pestañas salía siempre gris, y lo escrito se perdía o pasaba a otra conversación al cambiar |
+| 31 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
+| 32 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
+| 33 | `fix/command-title-purpose` | Plan listo y medido, sin empezar (pospuesta por el usuario el 2026-12-30): el título de una conversación que empieza con un comando no dice qué trabajo es («Fase actual…» en vez de «Revisión de la fase…») |
 
 ### Contexto para retomar
 
 Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos mirar y qué falta. Las líneas son
 de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
-
-**`fix/webview-freeze`** — PR 45, abierto con `2e597f7e`: si `cef_server` deja de responder, el panel congela el IDE entero.
-Probada en vivo y aprobada por el usuario.
-- Causa: antes de cada lote, `WebviewHost.deliver` pedía la dirección de la página al navegador (`getURL`), que espera respuesta sin
-  plazo, con el candado de `WebviewLifetime` tomado. Detrás quedaban todos los envíos y, al volver a la ventana, el EDT.
-- Visto en PhpStorm 2026.3 en Windows (2026-12-25). Ya pasa en el original: `getURL` está desde el primer commit y el candado desde
-  `b41c788a`. **Reproducido con el código original en Windows y en Linux**, suspendiendo `cef_server`. En macOS no se ha probado:
-  usa las mismas clases de JCEF, así que es una deducción. Por qué se calló `cef_server`, no se sabe.
-- Hecho: un solo hilo por panel para las llamadas al navegador (`PageChannel`), también para liberarlo; la dirección ya no se
-  pide; cada 5 s se pide una señal a la página, y a los 15-20 s de silencio sale un aviso sobre el panel y no se crean
-  navegadores nuevos. Al volver sigue donde estaba. Notas en `browser-loss.md` y `panel-ui.md`.
-- Límites aceptados: un panel abierto en esos primeros 15-20 s aún puede bloquear el EDT, porque la plataforma crea ahí el
-  navegador; y una página atascada por su cuenta pone el aviso en todos los paneles.
-- **Lo que no arregla**: con `cef_server` colgado, abrir un Markdown con vista previa congela el IDE, porque su plugin crea un navegador
-  en el EDT. En esa pila no hay código nuestro. Idea sin probar ni decidir: cerrar `cef_server` si además el EDT está bloqueado, lo
-  que lo liberaría a cambio de quedarse sin navegador hasta reiniciar.
-- Descartado: vigilar la llamada en curso (las escrituras no esperan respuesta: con `cef_server` suspendido no detectó nada); un
-  acuse por lote; y vigilar una página que se recarga (una que ya no se levanta dejaría el aviso puesto para siempre).
-- Revisada por Neon y aprobada por el experto. Suite: 1930 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en Windows.
-- Probada en vivo con `0.13.79-fork.7de2685e` (2026-12-26), en PhpStorm 2026.3 en Windows, con `cef_server` suspendido: cambiar de
-  ventana y abrir código funciona, el aviso sale y se quita solo, y el panel de un proyecto abierto mientras tanto carga al volver.
-  Sin probar: un IDE en Linux, macOS y una sesión de horas.
-- Para repetirla: `build/freeze/sus.ps1 -action suspend -id <PID>` sobre el `cef_server` sin `--type=`, y luego `-action resume`. En
-  `build/freeze` están también las pruebas con un `cef_server` real en una JVM (`LiveFreezeTest.kt`, `LivePanelTest.kt` y sus `.sh`;
-  locales, sin versionar). En WSL, JCEF necesita además las bibliotecas de `~/cwi-linux/freeze-libs`.
-- Captura del aviso para la descripción: `build/pr-freeze-notice.png` (local, sin versionar). Se sube desde el navegador: `gh` no
-  sube imágenes.
-
-**`fix/markdown-file-links`** — PR 44, abierto con `930b3a88`: `[el plan](docs/plan.md#pasos)` se veía literal y no se podía
-pulsar. Probada en vivo y aprobada por el usuario.
-- Causa: `parseInline` (`feed/markdown.ts`) solo aceptaba destinos `http(s)`. Sin ancla, además, el clic pedía la ruta
-  `plan](docs/plan.md`. Ya pasa en el original.
-- Hecho: se ve solo el texto, en color de enlace; el clic abre el archivo (`linkRef` en `feed/paths.ts`, `FileLink` en
-  `Markdown.tsx`), en su línea con `:12` o `#L12-L20`, y la ruta sale al pasar el mouse. En el teléfono, solo el texto. Nota en
-  `open-in-editor.md`.
-- Va a la sección del ancla: viaja como `section` en `openFile` y `OpenInEditor.headingLine` busca el título con la regla de GitHub
-  (`-1` para los repetidos), sin contar los `#` de los bloques de código. Si no lo encuentra, abre el archivo al principio. La línea
-  se cuenta en el texto abierto en el editor, no en el disco.
-- También corrige: `/\host\share` se saltaba el filtro de rutas de red (en Windows, Java lo convierte en `\\host\share`; en Linux
-  no), y un `_` dentro de un nombre estropeaba el enlace o el código que viniera después en la línea.
-- Descartado: extraer la ruta de un enlace dentro de un bloque de código o de un mensaje propio (queda como texto);
-  y perdonar tildes o guiones bajos al buscar la sección (llevaba a otra). Fuera: títulos subrayados con `===` y `<a id>`.
-- Revisada dos veces por Neon y aprobada por el experto. Suite: 1922 tests de Kotlin, 0 fallos en Linux y los 34 conocidos en
-  Windows; 1984 del webview en los dos. Comparada con el parser anterior en 8284 respuestas reales: 330 enlaces más y 14 líneas
-  mejor pintadas. Buscados por su ancla 9256 títulos de 274 documentos reales: ningún error.
-- Probada en vivo con `0.13.79-fork.7de2685e` (2026-12-26), en PhpStorm 2026.3 en Windows y en el teléfono: el enlace va a su
-  sección, también después de añadir líneas al archivo, y en el teléfono sale solo el texto. Sin probar: un IDE en Linux y macOS.
-- Capturas de antes y de ahora para la descripción: `build/pr-links-before.png` y `build/pr-links-after.png` (locales, sin
-  versionar). Se suben desde el navegador: `gh` no sube imágenes.
 
 **`fix/relay-rate-recovery`** — validada: probada en vivo (relay en la Pi y zip `0.13.73-fork.e2405e0`) y aprobada
 por el usuario (2026-12-16); en espera del PR.
@@ -694,26 +641,6 @@ aprobado por el usuario; el borrador por conversación (`4c17ca75`), también; q
 - Ya pasa en el original. Leído en el código, no reproducido.
 - Enfoque a valorar: proteger `RemoteState` y capturar en `onBinary` lo que lance `onFrame`. Mirar si va con la anterior.
 
-**`fix/panel-frame-rate`** — PR 49, abierto con `3a55bc45`: cualquier animación del panel ocupaba casi entero el hilo de interfaz del
-IDE; se notó porque lo escrito en el editor salía con retraso. Probada en vivo y aprobada por el usuario.
-- Causa: cada imagen de la página es un repintado en ese hilo, común a todas las ventanas. 2026.3 subió el límite de la plataforma
-  a 120 (`ide.browser.jcef.osr.framerate`), y lo alcanza cualquier animación sin fin, hasta el punto de una pestaña trabajando.
-- Medido en PhpStorm 2026.3 en Windows, con dos paneles: 92-95% del hilo a 120 y 32-36% a 30 (con la clave del registro, que
-  llena el mismo campo que el arreglo); 68% a 60. Notas en `panel-ui.md` y `holiday.md`.
-- Hecho: límite de 30 en `createBrowser` (`frameRate`), que respeta un valor menor del registro. La nieve y las luces descansan a los
-  30 s sin mouse ni teclas en el panel (`useResting`): con un panel a 30 eran el 18% del hilo, frente al 9% sin nada animado.
-- **En 2026.2 no se puede comprobar**: `RemoteBrowser` ignora el número y dibuja siempre a 30. En 2026.3 sí lo envía (visto en el
-  bytecode de las dos). Por eso se descartó llamar además a `setWindowlessFrameRate`.
-- No se hizo un interruptor para la decoración: con el descanso ya no hace falta por rendimiento, y `holiday.md` dice que esa capa no
-  lleva ajustes. Si se retoma, que apague todo y no solo la nieve, y en otra rama.
-- Revisada dos veces por Neon y aprobada por el experto. Suite: 2013 tests de Kotlin, 0 fallos en Windows y en Linux; 1985 del
-  webview. El descanso, comprobado en Chrome con el harness. Con todo lo pendiente: 2099 y 2094.
-- Probada en vivo con `0.13.80-fork.707c0eb1` (2026-12-30), en PhpStorm 2026.3 en Windows y con el límite de la plataforma en 120:
-  30 imágenes por segundo en cada página; con dos paneles, 28-39% del hilo; con uno, 10-17%, y 4% o menos en reposo. El usuario
-  confirmó que la nieve se pausa. Sin probar: el arrastre de pestañas, un valor del registro
-  menor de 30, un IDE en Linux y macOS.
-- El usuario descartó por ahora el interruptor de la decoración (2026-12-30).
-
 **`fix/command-title-purpose`** — `/review fase actual del plan de facturación` se titula «Fase actual plan de facturación»: falta que es una
 revisión. Ya pasa en el original.
 - Causa: `SessionTitle.describeCommand` solo envía `the /review command: <argumentos>`. El modelo que pone el título no ve la conversación ni
@@ -747,11 +674,8 @@ rama `fix/...` de la cola y del PR abierto. Es desechable: no se hace PR desde e
 git switch -C fork/test main        # la rehace desde cero cada vez
 git merge --no-edit fix/relay-rate-recovery   # una rama por merge: un octopus no admite conflictos
 git merge --no-edit fix/restore-tab-first-turn
-git merge --no-edit fix/webview-freeze
 git merge --no-edit fix/command-behind-text
-git merge --no-edit fix/markdown-file-links
 git merge --no-edit fix/remote-desktop-composer
-git merge --no-edit fix/panel-frame-rate
 git merge --no-edit feat/timeline-whole-conversation
 git merge --no-commit feat/turn-spend   # choca con las dos anteriores y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
