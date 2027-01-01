@@ -229,13 +229,14 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abiertos ahora: ninguno. Los tres últimos (PR 44, 45 y 49) se integraron el 2026-12-31.
+Abierto ahora: PR 50 (`fix/history-conversation-id`), desde el 2027-01-01. Los tres anteriores (PR 44, 45 y 49) se integraron el
+2026-12-31.
 
 Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| 1 | `fix/history-conversation-id` | **Siguiente PR**, validada, a la espera de que el usuario apruebe publicarla. El id corto distingue conversaciones con el mismo título en el historial, las pestañas cerradas y la búsqueda, y toda fecha y hora sale en el idioma del panel |
+| 1 | `fix/history-conversation-id` | **PR 50 abierto** (2027-01-01). El id corto distingue conversaciones con el mismo título en el historial, las pestañas cerradas y la búsqueda, y toda fecha y hora sale en el idioma del panel |
 | 2 | `fix/command-behind-text` | Validada, en espera del PR: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 3 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
 | 4 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
@@ -362,21 +363,22 @@ código.
   tabs of 2 remembered`). Una prueba anterior con un mensaje de 501 caracteres no contaba: su título llegó a los
   3 s y guardó la pestaña por su cuenta. Sin conflictos con las demás ramas (simulado el 2026-12-16).
 
-**`fix/history-conversation-id`** — validada (`292285ab`), al día con el original: probada en vivo y aprobada por el usuario; falta que apruebe publicar el PR.
+**`fix/history-conversation-id`** — validada (`31483330`), al día con el original: probada en vivo y aprobada por el usuario. PR 50 abierto el 2027-01-01.
 - Visto en el mismo incidente: la conversación estaba en el historial, pero con el mismo título que otras 6 del día.
 - Hecho: los 8 primeros caracteres del id (`feed/shortId.ts`) en el historial del panel y del teléfono, en «Recently closed» y en las
   cabeceras de la búsqueda. Al borrar, el título se lee completo y el id va debajo (pedido por el usuario). `describeWhen` usa el idioma
   del panel y añade el año cuando no es el actual; la búsqueda ya no dice «1970» si la conversación no guardó la hora. Sin «ayer».
-- Notas en `history.md`, `search.md` e `i18n.md`. Sin cambios de Kotlin. Necesita desplegar el relay para el teléfono.
+- Notas en `history.md`, `search.md`, `i18n.md` y `scenarios.md`. De Kotlin solo cambia `RunMove.inEnglish`. Necesita desplegar el relay para el teléfono.
 - Revisada por Neon y aprobada por el experto. Medido en un Chrome sin ventana desde 300 px: el id no se corta en seis idiomas. En 687
   conversaciones reales no se repite ningún prefijo de 8.
-- También (pedido por el usuario, segundo commit): las horas que seguían en el idioma del navegador (límites, chats del teléfono,
-  escenarios, estadísticas de uso). El reloj es de 24 horas en todas partes, también en inglés.
-- Fuera: el diálogo de confirmar no anuncia a un lector de pantalla qué se borra (`aria-describedby`, afecta a todos sus usos); y un
-  límite que acaba otro día dice la hora sin el día (`limitText`, `moveText`, `CarryOnRow`). Las dos cosas ya pasaban en el original.
+- También (pedido por el usuario): las horas que seguían en el idioma del navegador (límites, chats del teléfono, escenarios,
+  estadísticas de uso). Solo cambia el idioma, no el formato: el inglés conserva «11:20 PM» (un paso a 24 horas se deshizo).
+- También: un escenario que espera un límite dice el día en que sigue, si no es hoy (`clockOnDay`).
+- Fuera: el diálogo de confirmar no anuncia a un lector de pantalla qué se borra (`aria-describedby`, afecta a todos sus usos). Ya
+  pasaba en el original.
 - Sin choques con las demás ramas ni con el PR 33 (2027-01-01). Con todo lo pendiente (`0.13.82-fork.aa060b42`): 2125 tests del webview.
 - Probada en vivo con `0.13.82-fork.aa060b42` y el relay de `fork/test` (2027-01-01), confirmada por el usuario, en el IDE y en el teléfono.
-  Sin probar en vivo: los avisos de límite, las horas de un escenario, macOS y un IDE en Linux.
+  Los dos últimos commits (`15e0fdc9`, `31483330`) son posteriores. Sin probar en vivo: los avisos de límite, la espera de un escenario, macOS y un IDE en Linux.
 - Borrador del PR en `build/pr-history-conversation-id.md`, con sus capturas `build/pr-history-*.png` (locales, sin versionar).
 
 **`fix/model-menu-unavailable`** — el menú de modelos deja elegir uno que no está disponible.
