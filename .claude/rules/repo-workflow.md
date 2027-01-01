@@ -235,19 +235,19 @@ Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| 1 | `fix/command-behind-text` | **Siguiente PR**. Validada: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
-| 2 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 3 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
-| 4 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
-| 5 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
-| 6 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
-| 7 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
-| 8 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
-| 9 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
-| 10 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
-| 11 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
-| 12 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
-| 13 | `fix/history-conversation-id` | Subida, **falta la prueba en vivo**: el id corto distingue conversaciones con el mismo título en el historial, las pestañas cerradas y la búsqueda, y las fechas salen en el idioma del panel |
+| 1 | `fix/history-conversation-id` | **Siguiente PR**, validada, a la espera de que el usuario apruebe publicarla. El id corto distingue conversaciones con el mismo título en el historial, las pestañas cerradas y la búsqueda, y toda fecha y hora sale en el idioma del panel |
+| 2 | `fix/command-behind-text` | Validada, en espera del PR: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
+| 3 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
+| 4 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
+| 5 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
+| 6 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
+| 7 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
+| 8 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
+| 9 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
+| 10 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
+| 11 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
+| 12 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
+| 13 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
 | 14 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
 | 15 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
 | 16 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
@@ -264,7 +264,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 27 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
 | 28 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
 | 29 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
-| 30 | `fix/remote-desktop-composer` | Subida, **falta la prueba en vivo de cerrar y abrir la app**: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, el punto de las pestañas salía siempre gris, y lo escrito se perdía o pasaba a otra conversación al cambiar |
+| 30 | `fix/remote-desktop-composer` | Validada, en espera del PR: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, el punto de las pestañas salía siempre gris, y lo escrito se perdía o pasaba a otra conversación al cambiar |
 | 31 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
 | 32 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
 | 33 | `fix/command-title-purpose` | Plan listo y medido, sin empezar (pospuesta por el usuario el 2026-12-30): el título de una conversación que empieza con un comando no dice qué trabajo es («Fase actual…» en vez de «Revisión de la fase…») |
@@ -362,7 +362,7 @@ código.
   tabs of 2 remembered`). Una prueba anterior con un mensaje de 501 caracteres no contaba: su título llegó a los
   3 s y guardó la pestaña por su cuenta. Sin conflictos con las demás ramas (simulado el 2026-12-16).
 
-**`fix/history-conversation-id`** — implementada y subida (`bd44f9c8`), al día con el original; falta la prueba en vivo.
+**`fix/history-conversation-id`** — validada (`292285ab`), al día con el original: probada en vivo y aprobada por el usuario; falta que apruebe publicar el PR.
 - Visto en el mismo incidente: la conversación estaba en el historial, pero con el mismo título que otras 6 del día.
 - Hecho: los 8 primeros caracteres del id (`feed/shortId.ts`) en el historial del panel y del teléfono, en «Recently closed» y en las
   cabeceras de la búsqueda. Al borrar, el título se lee completo y el id va debajo (pedido por el usuario). `describeWhen` usa el idioma
@@ -370,9 +370,13 @@ código.
 - Notas en `history.md`, `search.md` e `i18n.md`. Sin cambios de Kotlin. Necesita desplegar el relay para el teléfono.
 - Revisada por Neon y aprobada por el experto. Medido en un Chrome sin ventana desde 300 px: el id no se corta en seis idiomas. En 687
   conversaciones reales no se repite ningún prefijo de 8.
-- Fuera: las horas de `Rows.tsx`, `ChatRow.tsx`, `moves.ts`, `ScenarioRunTab.tsx` y `UsageStats.tsx` siguen en el idioma del navegador; y
-  el diálogo de confirmar no anuncia a un lector de pantalla qué se borra (`aria-describedby`, afecta a todos sus usos).
-- Sin choques con las demás ramas ni con el PR 33 (2027-01-01). Con todo lo pendiente (`0.13.82-fork.5f1b581d`): 2125 tests del webview.
+- También (pedido por el usuario, segundo commit): las horas que seguían en el idioma del navegador (límites, chats del teléfono,
+  escenarios, estadísticas de uso). El reloj es de 24 horas en todas partes, también en inglés.
+- Fuera: el diálogo de confirmar no anuncia a un lector de pantalla qué se borra (`aria-describedby`, afecta a todos sus usos); y un
+  límite que acaba otro día dice la hora sin el día (`limitText`, `moveText`, `CarryOnRow`). Las dos cosas ya pasaban en el original.
+- Sin choques con las demás ramas ni con el PR 33 (2027-01-01). Con todo lo pendiente (`0.13.82-fork.aa060b42`): 2125 tests del webview.
+- Probada en vivo con `0.13.82-fork.aa060b42` y el relay de `fork/test` (2027-01-01), confirmada por el usuario, en el IDE y en el teléfono.
+  Sin probar en vivo: los avisos de límite, las horas de un escenario, macOS y un IDE en Linux.
 - Borrador del PR en `build/pr-history-conversation-id.md`, con sus capturas `build/pr-history-*.png` (locales, sin versionar).
 
 **`fix/model-menu-unavailable`** — el menú de modelos deja elegir uno que no está disponible.
@@ -466,8 +470,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`5f1b581d`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary 5f1b581d -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
+  `fork/test` (`aa060b42`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary aa060b42 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
   git apply --index` (solo esos dos: los demás de la carpeta llevan conflictos y no se aplicarían), y anotar aquí el merge nuevo. Al traer el original a
   esta rama, la corrección va en ese mismo merge, y entonces deja de hacer falta en `fork/test`.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
@@ -596,7 +600,7 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
   la lista.
 
 **`fix/remote-desktop-composer`** — el campo de mensaje del cliente del relay. Lo del navegador de un PC (`1adba7c6`, `4df04a23`), probado en vivo y
-aprobado por el usuario; el borrador por conversación (`4c17ca75`), también; que sobreviva al cierre de la app (`0751765b`), a falta de la prueba en vivo.
+aprobado por el usuario; el borrador por conversación (`4c17ca75`), también; que sobreviva al cierre de la app (`0751765b`), también.
 - Causas: el campo del teléfono no atendía ni el teclado ni el pegado, y el ajuste de la tecla de envío no salía del IDE (`init` no se
   envía fuera). El punto gris era otro fallo: `.tabDot` iba en el CSS después de los colores de estado y los tapaba.
 - Hecho: pegar y arrastrar imágenes; Ctrl/Cmd+Enter envía siempre; Enter envía solo en un PC y si el IDE está así (mensaje nuevo
@@ -620,7 +624,7 @@ aprobado por el usuario; el borrador por conversación (`4c17ca75`), también; q
   - Revisado dos veces por Neon y aprobado por el experto. Sin cambios de Kotlin. 33 comprobaciones en un
     Chrome sin ventana, con `Thread` y `ScenarioRun` reales, y otra cerrando el navegador del todo. Con todo lo pendiente: 2104 del webview.
   - Probado en vivo con el relay de `fork/test` (`4bef61a9`, 2026-12-30), confirmado por el usuario: el borrador por conversación.
-  - **Falta en vivo**, con el relay de `fork/test` (`2248b5da`): cerrar y abrir la app instalada. Sin confirmar: si el teclado del teléfono se
+  - Probado en vivo con el relay de `fork/test` (`aa060b42`, 2027-01-01): cerrar y abrir la app instalada. Sin confirmar: si el teclado del teléfono se
     cierra al cambiar de pestaña, y el dictado tras cambiar de conversación.
 - Visto de paso, sin tocar: en un escenario en marcha el dictado no recibe token (`askForToken` en `App.tsx` solo lo pide desde una
   conversación). Leído en el código, no reproducido.
@@ -686,6 +690,19 @@ git merge --no-commit feat/turn-spend   # choca con las dos ramas anteriores a l
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
 ```
+
+**Cada ZIP se entrega con su guía de prueba, sin que el usuario la pida**, en la misma respuesta. Breve, y solo con lo que cambia en
+ese ZIP:
+
+1. **Instalar**: la ruta del ZIP y, si cambia el relay o el cliente del teléfono, el comando para desplegarlo en la Pi y el aviso de
+   cerrar y volver a abrir la página. Si no cambia, se dice que el relay no hace falta.
+2. **Probar**: una tabla de pasos, «Qué hacer» y «Qué esperar», en el orden en que se hacen, con el PC y el teléfono por separado. Cada
+   paso es una acción concreta y un resultado que se ve en pantalla; si hay que preparar algo antes (dos conversaciones con el mismo
+   título), es el primer paso.
+3. **Si falla**: qué mandar (captura, texto exacto, qué paso).
+4. Lo que otra rama del mismo ZIP tenga anotado como «Falta en vivo», en una línea aparte.
+
+El resultado de la prueba se anota en la entrada de la rama, y las cifras y lo no probado se actualizan en el borrador del PR.
 
 - **Única excepción a «nunca `force-push`»**: el relay propio la descarga de GitHub, así que se sube, y como se
   rehace desde cero cada vez, se sobrescribe. Ninguna otra rama se sube así.
