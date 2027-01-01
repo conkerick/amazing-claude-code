@@ -145,6 +145,8 @@ done
    ```
    gh pr create --repo crmapache/amazing-claude-code --base main --head conkerick:fix/algo
    ```
+   Si el borrador lleva imágenes, se suben justo después, sin pedírselo al usuario (ver «Imágenes de un PR»): la aprobación de
+   publicar las incluye.
 7. Con el PR abierto:
    - cada push a la rama **actualiza el PR al instante**: no es un borrador local;
    - el mantenedor suele subir commits propios a la rama antes de integrarla (#22, #24–#27): antes de añadir
@@ -212,7 +214,26 @@ En una función nueva, `## Summary` y `## How it works` en lugar de `Problem` y 
   descripción, las capturas, los commits, los tests o los escenarios del harness. Los ejemplos se inventan (`docs/plan.md`), y de una
   comprobación con datos propios se dan solo las cifras («8284 answers»).
 - **Si toca el cliente del teléfono**, se dice que necesita desplegar el relay; si no lo toca, también (#32).
-- **Con un cambio visual**, una captura (#36).
+- **Si cambia la interfaz (panel o teléfono), las capturas son obligatorias**, de antes y de ahora: el borrador no está listo para aprobar
+  sin ellas. Cómo se suben: «Imágenes de un PR», abajo.
+
+### Imágenes de un PR
+
+`gh` no sube imágenes: se suben con Playwriter, en el Chrome del usuario, con su sesión de GitHub (`conkerick`). Hecho así en el PR 50.
+
+1. **En el borrador**, cada imagen ocupa su sitio con un comentario que lleva el nombre del archivo (`<!-- pr-algo-before.png -->`), en una
+   tabla `Before | After` si hay dos versiones. Los archivos van en `build/pr-*.png`, con el contenido en inglés y nada del usuario.
+2. Abierto el PR: `session_list`, `session_new` con la clave de ese Chrome y `patchright: true`, y una pestaña propia en el PR. Comprobar que
+   la sesión es la de `conkerick` (`meta[name="user-login"]`). Si no hay sesión, `handoff` para que entre el usuario.
+3. «Edit description» y, **de una en una** para saber qué enlace es de cada imagen: cursor al final del primer `textarea`, botón «Paste, drop,
+   or click to add files» junto con `waitForEvent('filechooser')`, `setFiles` con la ruta absoluta, y esperar a que aparezca su `<img>` con
+   `user-attachments/assets`. El `alt` que pone GitHub es el nombre del archivo.
+4. Recomponer el texto: quitar los `<img>` del final y poner cada uno en lugar de su comentario, con un `alt` que describa la imagen y solo
+   `width` (380 en una tabla de dos columnas). Antes de «Save», comprobar que el campo tiene exactamente ese texto y ningún comentario.
+5. Después de guardar: las imágenes cargan (`naturalWidth > 0`) y el `diff` entre el borrador y `gh pr view <número> --json body` solo muestra
+   las líneas de las imágenes. Se copia el texto publicado al borrador local y se cierra la sesión con `closeTabs: true`.
+
+Si Playwriter no está disponible, se le dice al usuario qué archivo va en cada sitio, para que los arrastre él.
 
 ## Un PR abierto a la vez
 
