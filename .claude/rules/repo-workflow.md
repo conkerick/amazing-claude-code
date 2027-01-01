@@ -247,7 +247,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 10 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
 | 11 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
 | 12 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
-| 13 | `fix/history-conversation-id` | Sin empezar: el historial no distingue conversaciones con el mismo título y «today» no se traduce |
+| 13 | `fix/history-conversation-id` | Subida, **falta la prueba en vivo**: el id corto distingue conversaciones con el mismo título en el historial, las pestañas cerradas y la búsqueda, y las fechas salen en el idioma del panel |
 | 14 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
 | 15 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
 | 16 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
@@ -362,14 +362,18 @@ código.
   tabs of 2 remembered`). Una prueba anterior con un mensaje de 501 caracteres no contaba: su título llegó a los
   3 s y guardó la pestaña por su cuenta. Sin conflictos con las demás ramas (simulado el 2026-12-16).
 
-**`fix/history-conversation-id`** — el historial del panel no permite distinguir conversaciones con el mismo título.
-- Visto en el mismo incidente: la conversación estaba en el historial (primera fila de «Hoy»), pero con el mismo
-  título heurístico que otras 6 del día.
-- Plan validado por el experto: mostrar los 8 primeros caracteres del id en la línea de metadatos de las filas del
-  historial del panel (`Entry` en `History.tsx`; el tooltip ya tiene el id completo), y traducir `describeWhen`
-  (`feed/when.ts`, «today» fijo en inglés y fecha con el locale del navegador) en sus 7 llamadas, reutilizando
-  `scenarios.when.todayAt` y `useLocale()`. Sin «ayer». Comprobar que el id no se corte con el panel estrecho.
-- Independiente de las demás ramas.
+**`fix/history-conversation-id`** — implementada y subida (`bd44f9c8`), al día con el original; falta la prueba en vivo.
+- Visto en el mismo incidente: la conversación estaba en el historial, pero con el mismo título que otras 6 del día.
+- Hecho: los 8 primeros caracteres del id (`feed/shortId.ts`) en el historial del panel y del teléfono, en «Recently closed» y en las
+  cabeceras de la búsqueda. Al borrar, el título se lee completo y el id va debajo (pedido por el usuario). `describeWhen` usa el idioma
+  del panel y añade el año cuando no es el actual; la búsqueda ya no dice «1970» si la conversación no guardó la hora. Sin «ayer».
+- Notas en `history.md`, `search.md` e `i18n.md`. Sin cambios de Kotlin. Necesita desplegar el relay para el teléfono.
+- Revisada por Neon y aprobada por el experto. Medido en un Chrome sin ventana desde 300 px: el id no se corta en seis idiomas. En 687
+  conversaciones reales no se repite ningún prefijo de 8.
+- Fuera: las horas de `Rows.tsx`, `ChatRow.tsx`, `moves.ts`, `ScenarioRunTab.tsx` y `UsageStats.tsx` siguen en el idioma del navegador; y
+  el diálogo de confirmar no anuncia a un lector de pantalla qué se borra (`aria-describedby`, afecta a todos sus usos).
+- Sin choques con las demás ramas ni con el PR 33 (2027-01-01). Con todo lo pendiente (`0.13.82-fork.5f1b581d`): 2125 tests del webview.
+- Borrador del PR en `build/pr-history-conversation-id.md`, con sus capturas `build/pr-history-*.png` (locales, sin versionar).
 
 **`fix/model-menu-unavailable`** — el menú de modelos deja elegir uno que no está disponible.
 - `modelOptions` (`webview/src/catalog.ts:94`) le pone `tag` a un modelo con `disabled`, pero no `disabled`, que es
@@ -462,8 +466,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`2248b5da`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary 2248b5da -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
+  `fork/test` (`5f1b581d`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 5f1b581d -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
   git apply --index` (solo esos dos: los demás de la carpeta llevan conflictos y no se aplicarían), y anotar aquí el merge nuevo. Al traer el original a
   esta rama, la corrección va en ese mismo merge, y entonces deja de hacer falta en `fork/test`.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
@@ -677,7 +681,8 @@ git merge --no-edit fix/restore-tab-first-turn
 git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/remote-desktop-composer
 git merge --no-edit feat/timeline-whole-conversation
-git merge --no-commit feat/turn-spend   # choca con las dos anteriores y lleva una corrección a mano: ver sus «Riesgo»
+git merge --no-edit fix/history-conversation-id
+git merge --no-commit feat/turn-spend   # choca con las dos ramas anteriores a la del historial y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
 ```
