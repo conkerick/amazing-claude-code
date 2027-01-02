@@ -1692,6 +1692,19 @@ type ShellMessageBody =
       truncated?: boolean
     }
   /**
+   * A page of what one subagent did, off that agent's own transcript (see SubagentLog.kt) - for the window its
+   * card opens. `cursor` and `before` mean what they mean on `historyPage`.
+   *
+   * A first page with nothing in it means the file is not on this machine; the window then shows the card's own log.
+   */
+  | {
+      type: 'subagentLog'
+      agentId: string
+      entries: AgentEvent[]
+      cursor?: string
+      before?: string
+    }
+  /**
    * The Claude Code sign-in. Without it the agent answers every question with a line about /login, so
    * the panel shows a sign-in button rather than an input field.
    */
@@ -2915,6 +2928,8 @@ export type WebviewMessage =
    * and what is read is the one line somebody opened.
    */
   | { type: 'agentTranscript'; sessionId: string; agentId: string }
+  /** What one subagent did: the end of it, or with `before` the page above that line - see the answer above. */
+  | { type: 'subagentLog'; sessionId: string; agentId: string; before?: string }
   /** Continue a past conversation in this tab. */
   /**
    * Continue a past conversation in this tab - the shell opens the tab too when there is none under this
@@ -3682,8 +3697,12 @@ export interface AgentUserEvent {
    * off is exactly the end tag everything else recognised it by.
    *
    * `human` is the one origin that is the person: the CLI's own interface files every typed message under it.
+   *
+   * A subagent's report handed over through SubagentHandback is filed under `peer`, with the report itself and
+   * the agent's own name beside it - the text of the record wraps the same report in a page of warnings meant
+   * for the model (see applyReplayedHandback).
    */
-  origin?: { kind?: string } | null
+  origin?: { kind?: string; handbackReportText?: string; senderTaskId?: string } | null
   timestamp?: string
   /**
    * What the tool handed back, in the shape it handed it back - the transcript keeps it beside the text
@@ -3724,11 +3743,13 @@ export type RevertOutcome = 'reverted' | 'restored' | 'changed' | 'missing' | 'f
  */
 export interface ToolUseResult {
   answers?: Record<string, string>
+  /** The agent a Task call launched, by the name its own transcript is filed under (see SubagentLog.kt). */
+  agentId?: unknown
   /** An edit's and a write's file. */
   filePath?: unknown
   /** `create` for a file a Write brought into being, `update` for one it wrote over. */
   type?: unknown
-  /** The written file's text, for a Write. */
+  /** The written file's text, for a Write; the report's blocks, for a subagent that has finished. */
   content?: unknown
   /** The hunks the CLI applied, each with its lines marked `+`, `-` or ` `. */
   structuredPatch?: unknown

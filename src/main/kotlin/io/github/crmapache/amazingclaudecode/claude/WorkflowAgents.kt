@@ -69,18 +69,9 @@ internal object WorkflowAgents {
      * folder it is supposed to be looked for in.
      */
     private fun fileOf(workingDirectory: String?, conversationId: String?, agentId: String): File? {
-        if (!agentId.all { it.isLetterOrDigit() || it == '-' || it == '_' }) return null
+        if (!isAgentName(agentId)) return null
 
-        val directories = ClaudeHistory.directoriesFor(workingDirectory)
-        val ordered = directories.flatMap { project ->
-            val own = conversationId?.let { project.resolve(it) }?.takeIf { it.isDirectory }
-            // The tab's own conversation first, and the rest only if the file is not there: a project of
-            // a working day holds hundreds of conversation folders, and walking all of them is the cost
-            // of one press.
-            listOfNotNull(own) + (project.listFiles { file -> file.isDirectory } ?: emptyArray()).asList()
-        }
-
-        for (conversation in ordered) {
+        for (conversation in conversationsOf(ClaudeHistory.directoriesFor(workingDirectory), conversationId)) {
             val workflows = File(conversation, "subagents/workflows")
             val runs = workflows.listFiles { file -> file.isDirectory } ?: continue
             for (run in runs) {
@@ -91,6 +82,24 @@ internal object WorkflowAgents {
 
         return null
     }
+
+    /** Whether this is a name an agent's file may have, rather than a way out of the folder it is looked for in. */
+    internal fun isAgentName(agentId: String): Boolean =
+        agentId.isNotEmpty() && agentId.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+
+    /**
+     * The folders the CLI keeps beside this project's conversations, in the order an agent is looked for in them.
+     *
+     * The tab's own conversation first, and the rest only if the file is not there: a project of a working day
+     * holds hundreds of conversation folders, and walking all of them is the cost of one press.
+     */
+    internal fun conversationsOf(projects: List<File>, conversationId: String?): Sequence<File> =
+        projects.asSequence().flatMap { project ->
+            sequence {
+                conversationId?.let { project.resolve(it) }?.takeIf { it.isDirectory }?.let { yield(it) }
+                yieldAll((project.listFiles { file -> file.isDirectory } ?: emptyArray()).asList())
+            }
+        }
 
     /**
      * The transcript as the card needs it - apart from the disk, so a test can check it.

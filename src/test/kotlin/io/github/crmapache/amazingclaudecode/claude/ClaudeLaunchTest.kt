@@ -18,6 +18,7 @@ class ClaudeLaunchTest {
         settingSources: String = SettingSources.ALL,
         forkAt: String? = null,
         promptSuggestions: Boolean = false,
+        subagentText: Boolean = false,
     ) = ClaudeLaunch.arguments(
         model = model,
         effort = effort,
@@ -29,6 +30,7 @@ class ClaudeLaunchTest {
         settingSources = settingSources,
         forkAt = forkAt,
         promptSuggestions = promptSuggestions,
+        subagentText = subagentText,
     )
 
     private fun briefingOf(args: List<String>): String = args[args.indexOf(ClaudeLaunch.BRIEFING_FLAG) + 1]
@@ -106,6 +108,14 @@ class ClaudeLaunchTest {
     fun `the next message is guessed only when asked`() {
         assertTrue(ClaudeLaunch.PROMPT_SUGGESTIONS_FLAG in arguments(promptSuggestions = true))
         assertFalse(ClaudeLaunch.PROMPT_SUGGESTIONS_FLAG in arguments())
+    }
+
+    // Without it an agent the turn waits for shows its calls and none of its words; an old CLI would refuse
+    // to start over it.
+    @Test
+    fun `subagents are heard only when the CLI can be asked for it`() {
+        assertTrue(ClaudeLaunch.SUBAGENT_TEXT_FLAG in arguments(subagentText = true))
+        assertFalse(ClaudeLaunch.SUBAGENT_TEXT_FLAG in arguments())
     }
 
     // The flag takes an optional value, and a word standing right after it would be read as one.

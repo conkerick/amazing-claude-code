@@ -1,9 +1,9 @@
-import type { AgentSystemEvent, ContentBlock, TextBlock, ToolUseBlock } from '../protocol'
+import type { AgentSystemEvent, AgentUserEvent, ContentBlock, TextBlock, ToolUseBlock } from '../protocol'
 import type { PanelState } from './panelState'
 import { readQuestions } from './toolInput'
 import { commandLabel, detailFor, formatDuration, targetFor } from './tools'
 import { workflowView } from './workflow'
-import type { BackgroundTask, DetailLine, FeedItem, TaskOutcome, ToolItem } from './types'
+import type { BackgroundTask, DetailLine, FeedItem, TaskItem, TaskOutcome, ToolItem } from './types'
 
 /**
  * Subagents and background commands - everything the CLI reports over the task_* channel.
@@ -191,6 +191,30 @@ export const applyTaskStarted = (state: PanelState, event: AgentSystemEvent, now
     }
   }
 
+  /**
+   * An agent that had finished, given more to do with SendMessage. It keeps its name and its steps still come
+   * under the call that launched it, but the start names the SendMessage call - taken for a new agent, it got a
+   * second card, which stood empty while the first one collected the work and took the other call's answer for
+   * its own. So the card it has goes back to work.
+   */
+  const resumed = state.items.find((item): item is TaskItem => item.kind === 'task' && item.taskId === taskId)
+  if (resumed) {
+    const taskCards = { ...state.taskCards, [taskId]: resumed.id }
+    // A word put in while it is still at work starts nothing over.
+    if (resumed.pending) return { ...state, taskCards }
+
+    return {
+      ...state,
+      startedAt: { ...state.startedAt, [resumed.id]: now },
+      taskCards,
+      items: state.items.map((item) =>
+        item === resumed
+          ? { ...resumed, pending: true, background: true, duration: '', percent: 0, outcome: undefined, reported: false }
+          : item,
+      ),
+    }
+  }
+
   return {
     ...state,
     startedAt: { ...state.startedAt, [taskId]: now },
@@ -272,6 +296,35 @@ export const applyTaskProgress = (state: PanelState, event: AgentSystemEvent): P
   }
 }
 
+/**
+ * What an agent said, as one entry of its log: a report is paragraphs and lists, and split into an entry per
+ * line it would read as a column of unrelated remarks. Bounded the way a tool's output is - the state of the
+ * feed is copied on every repaint, and the whole of it is in the agent's window (see SubagentWindow).
+ */
+export const spokenLines = (text: string): DetailLine[] => {
+  const lines = detailFor(text.trim())
+  if (lines.length === 0) return []
+
+  const said = lines.filter((line) => !line.note).map((line) => line.text)
+
+  return [{ text: said.join('\n') }, ...lines.filter((line) => line.note)]
+}
+
+/**
+ * The report a subagent hands over through a call of its own rather than in words, or nothing when this is
+ * some other call.
+ *
+ * The CLI gives some agents SubagentHandback and tells them that only what goes through it reaches the caller.
+ * Everything that announces the end afterwards then says "delivered to you as a message, not repeated here" -
+ * so the call is the one place the report is ever seen, and drawn as a call it was a bare "SubagentHandback…".
+ */
+export const handbackOf = (block: ToolUseBlock): string | undefined => {
+  if (block.name !== 'SubagentHandback') return undefined
+
+  const message = (block.input as { message?: unknown } | undefined)?.message
+  return typeof message === 'string' && message.trim() ? message : undefined
+}
+
 /** A subagent's card closed by what is known about its end - see applyTaskNotification. */
 const finishTaskCard = (
   state: PanelState,
@@ -284,7 +337,10 @@ const finishTaskCard = (
   const duration = startedTime ? formatDuration(now - startedTime) : ''
   const startedAt = { ...state.startedAt }
   delete startedAt[card]
-  const lines = summary ? detailFor(summary) : []
+  // An agent that has already given its report is announced with the same words again, or with a pointer to
+  // them. One that failed is announced with why, and that is said nowhere else.
+  const reported = state.items.some((item) => item.kind === 'task' && item.id === card && item.reported)
+  const lines = summary && !(reported && outcome === 'ok') ? spokenLines(summary) : []
   // A killed or failed agent used to look exactly like one that had finished: green circle, summary in
   // place. The mark goes on the first line - it also explains why the summary breaks off mid-way.
   const log =
@@ -301,7 +357,7 @@ const finishTaskCard = (
             ...item,
             pending: false,
             percent: 100,
-            duration,
+            duration: duration || item.duration,
             outcome,
             log: log.length > 0 ? appendAgentLog(item.log, log) : item.log,
           }
@@ -330,6 +386,8 @@ const NOTIFICATION_BLOCK = /<task-notification>[\s\S]*?(?:<\/task-notification>|
 const NOTIFIED_TOOL_USE = /<tool-use-id>([\s\S]*?)<\/tool-use-id>/
 const NOTIFIED_STATUS = /<status>([\s\S]*?)<\/status>/
 const NOTIFIED_SUMMARY = /<summary>([\s\S]*?)<\/summary>/
+/** Up to the last closing tag, since a report may quote one - or to the end of a block cut before it. */
+const NOTIFIED_RESULT = /<result>([\s\S]*?)(?:<\/result>(?![\s\S]*<\/result>)|$)/
 
 const tagOf = (pattern: RegExp, text: string): string | undefined => pattern.exec(text)?.[1]?.trim() || undefined
 
@@ -371,7 +429,9 @@ export const applyReplayedTaskNotification = (
     const summary = tagOf(NOTIFIED_SUMMARY, notification)
 
     if (current.items.some((item) => item.kind === 'task' && item.id === toolUseId)) {
-      return finishTaskCard(current, toolUseId, outcome, summary, now)
+      // The summary on disk only names the agent and says it finished; what it came back with is beside it.
+      const report = outcome === 'ok' ? tagOf(NOTIFIED_RESULT, notification) : undefined
+      return finishTaskCard(current, toolUseId, outcome, report ?? summary, now)
     }
 
     // An ordinary command travels this channel too (see isBashTask), and its card was closed by its own
@@ -381,6 +441,32 @@ export const applyReplayedTaskNotification = (
 
     return { ...current, items: noteBackgroundEnd(current.items, toolUseId, '', outcome, summary) }
   }, state)
+}
+
+/**
+ * A background agent's report out of a past conversation's replay.
+ *
+ * Live it is seen in the agent's own stream, as the call it was handed over by (see handbackOf), and a
+ * transcript keeps none of that stream. What it keeps is the message the report reached the conversation as,
+ * and that names the agent rather than the call that launched it - hence the card is found by taskId.
+ */
+export const applyReplayedHandback = (state: PanelState, event: AgentUserEvent, now: number): PanelState => {
+  const report = event.origin?.handbackReportText
+  const agentId = event.origin?.senderTaskId
+  if (!report || !agentId) return state
+
+  const card = state.items.find((item) => item.kind === 'task' && item.taskId === agentId)
+  if (!card) return state
+
+  const told = {
+    ...state,
+    items: state.items.map((item) =>
+      item === card && item.kind === 'task'
+        ? { ...item, log: appendAgentLog(item.log, spokenLines(report)), reported: true }
+        : item,
+    ),
+  }
+  return finishTaskCard(told, card.id, 'ok', undefined, now)
 }
 
 /**
@@ -468,11 +554,24 @@ export const noteSubagent = (
   }
 
   const workingDirectory = state.project?.workingDirectory ?? ''
+  let reported: boolean | undefined
 
   const lines = blocks.flatMap((block): DetailLine[] => {
-    if (block.type === 'text' && block.text.trim()) return [{ text: block.text.trim().split('\n')[0] ?? '' }]
+    if (block.type === 'text' && block.text.trim()) {
+      reported = true
+      return spokenLines(block.text)
+    }
+
+    // A Claude model hands its thinking over empty; other models behind a proxy do think aloud.
+    if (block.type === 'thinking' && block.thinking.trim()) {
+      return spokenLines(block.thinking).map((line) => ({ ...line, tone: 'dim' as const }))
+    }
 
     if (block.type === 'tool_use') {
+      const report = handbackOf(block)
+      reported = report !== undefined
+      if (report) return spokenLines(report)
+
       // targetFor always returns something - with no more precise target it simply returns the tool's own
       // name; that case is not duplicated.
       const target = targetFor(block.name, block.input, workingDirectory)
@@ -486,7 +585,12 @@ export const noteSubagent = (
     ...next,
     items: next.items.map((item) =>
       item.id === taskId && item.kind === 'task'
-        ? { ...item, log: appendAgentLog(item.log, lines), percent: Math.min(item.percent + 12, 92) }
+        ? {
+            ...item,
+            log: appendAgentLog(item.log, lines),
+            percent: Math.min(item.percent + 12, 92),
+            reported: reported ?? item.reported,
+          }
         : item,
     ),
   }

@@ -18,7 +18,7 @@ import type {
 } from '../protocol'
 import { flushSync } from 'react-dom'
 import { answerScenarios } from './scenarioDesk'
-import { bootstrap, SESSION } from './events'
+import { bootstrap, SESSION, SUBAGENT_REPORT } from './events'
 import { SHOWCASE_HISTORY } from './scenarios/showcase'
 import type { Scenario, ScenarioStep } from './types'
 
@@ -916,6 +916,58 @@ const answerAgentTranscript = (message: WebviewMessage): void => {
               2,
             ),
           }),
+    } as never)
+  }, 350)
+}
+
+/**
+ * A finished subagent's own conversation, as the IDE reads it off its transcript (see SubagentLog). The end of
+ * it first and one page above it; every third agent has no record, so that window is seen as well.
+ */
+let subagentsRead = 0
+
+const answerSubagentLog = (message: WebviewMessage): void => {
+  if (message.type !== 'subagentLog') return
+
+  const { agentId, before } = message
+  if (before === undefined) subagentsRead += 1
+  const missing = subagentsRead % 3 === 0
+  const said = (uuid: string, ...content: unknown[]) => ({ type: 'assistant', uuid, message: { content } })
+  const returned = (uuid: string, id: string, content: string) => ({
+    type: 'user',
+    uuid,
+    message: { content: [{ type: 'tool_result', tool_use_id: id, content }] },
+  })
+
+  const opening = [
+    {
+      type: 'user',
+      uuid: 'sub-1',
+      message: {
+        content: [
+          { type: 'text', text: 'Find every place in this repository where an environment variable is read.\n\nReport the file and the line for each one. Do not change any files.' },
+        ],
+      },
+    },
+    said('sub-2', { type: 'text', text: 'I will start with the config folder.' }),
+  ]
+  const ending = [
+    said('sub-3', { type: 'thinking', thinking: 'The config helper reads most of them. Worth checking whether anything goes around it.' }),
+    said('sub-4', { type: 'tool_use', id: 'sub-grep', name: 'Grep', input: { pattern: 'process\\.env', path: 'src' } }),
+    returned('sub-5', 'sub-grep', 'src/config/env.ts:4\nsrc/config/env.ts:9\nsrc/server/bootstrap.ts:17'),
+    said('sub-6', { type: 'text', text: 'One read goes around the helper. Let me look at it.' }),
+    said('sub-7', { type: 'tool_use', id: 'sub-read', name: 'Read', input: { file_path: 'src/server/bootstrap.ts' } }),
+    returned('sub-8', 'sub-read', "const port = Number(process.env.PORT ?? 3000)"),
+    said('sub-9', { type: 'tool_use', id: 'sub-back', name: 'SubagentHandback', input: { message: SUBAGENT_REPORT } }),
+  ]
+
+  setTimeout(() => {
+    window.__accReceive?.({
+      type: 'subagentLog',
+      agentId,
+      entries: missing ? [] : before === undefined ? ending : opening,
+      ...(before === undefined && !missing ? { cursor: 'sub-3' } : {}),
+      ...(before === undefined ? {} : { before }),
     } as never)
   }, 350)
 }
@@ -2046,6 +2098,7 @@ const listenToPanel = () => {
     if (message) answerFonts(message)
     if (message) answerHistoryPage(message)
     if (message) answerAgentTranscript(message)
+    if (message) answerSubagentLog(message)
     if (message) answerResume(message)
     if (message) answerFork(message)
     if (message) answerImprove(message)

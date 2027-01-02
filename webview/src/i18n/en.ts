@@ -1651,6 +1651,10 @@ export const en = {
     task: {
       /** The heading over a subagent's errand inside its card in the feed (see TaskCard). */
       errand: 'WHAT IT WAS ASKED',
+      /** On a finished subagent's card: everything it did, read off its own transcript (see SubagentWindow). */
+      fullLog: 'Full log',
+      /** In that window, when the transcript is not on this machine. */
+      missing: 'Its own record is not on this machine - this is what the conversation kept.',
       closed: {
         replay: 'How this one ended is not part of the saved conversation.',
         exited: 'Session ended before this returned.',

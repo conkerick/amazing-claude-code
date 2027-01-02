@@ -6,6 +6,8 @@ import {
   scenario,
   shell,
   SESSION,
+  SUBAGENT_REPORT,
+  subagentHandback,
   subagentText,
   textReply,
   toolResult,
@@ -1205,8 +1207,16 @@ export const scenariosCards: Scenario[] = [
       subagentText('c10-task', 'Looking at src/config and src/server...'),
       wait(1500),
     ]),
-    checkpoint('-> the subagent result', [
-      toolResult('c10-task', 'process.env is read in src/config/env.ts (5 places) and src/server/bootstrap.ts (1 place).'),
+    // Everything after the report points at it or repeats it, and none of that is drawn (see TaskItem.reported).
+    checkpoint('-> the subagent result: its report, and a button to everything it did', [
+      subagentHandback('c10-task', SUBAGENT_REPORT),
+      agent({
+        type: 'system',
+        subtype: 'task_notification',
+        task_id: 'c10-task-id',
+        status: 'completed',
+        summary: 'This agent\'s report was delivered to you as a message from "c10-task-id". It is not repeated here.',
+      }),
       wait(500),
     ]),
     checkpoint('The finished answer', [

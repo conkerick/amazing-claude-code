@@ -2,6 +2,7 @@ import { formatTokens } from '../../feed/build'
 import { formatDuration } from '../../feed/tools'
 import type { FeedItem } from '../../feed/types'
 import { useCardState } from '../../hooks/useCardState'
+import { OpenSubagentContext } from '../../hooks/useOpenAgent'
 import { useT } from '../../i18n'
 import { Feed } from '../Feed'
 import s from './scenarios.module.css'
@@ -104,23 +105,28 @@ export const StepLog = ({
             userLabel is the other one. There is no field under this feed, so nothing in it was ever
             typed by a person: what stands on the "you" side was said by the run's main thread, and the
             label says so rather than claiming the reader said it (see UserCard.userLabel).
+
+            And no way into a subagent's own window: it stands over a chat's output area, which a run's tab
+            does not have, and the button would do nothing.
           */
-          <Feed
-            items={items}
-            streamingText=""
-            streamingId=""
-            streamingThinking=""
-            streaming={false}
-            streamStatus=""
-            statusStalled={false}
-            cards={cards}
-            userLabel={t.scenarios.log.main}
-            onLoadEarlier={onLoadEarlier}
-            earlierPages={earlierPages}
-            onPlanDecision={() => undefined}
-            onDismissError={() => undefined}
-            onOpenLink={onOpenLink}
-          />
+          <OpenSubagentContext.Provider value={null}>
+            <Feed
+              items={items}
+              streamingText=""
+              streamingId=""
+              streamingThinking=""
+              streaming={false}
+              streamStatus=""
+              statusStalled={false}
+              cards={cards}
+              userLabel={t.scenarios.log.main}
+              onLoadEarlier={onLoadEarlier}
+              earlierPages={earlierPages}
+              onPlanDecision={() => undefined}
+              onDismissError={() => undefined}
+              onOpenLink={onOpenLink}
+            />
+          </OpenSubagentContext.Provider>
         )}
       </div>
     </div>

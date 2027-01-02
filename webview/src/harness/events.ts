@@ -187,6 +187,23 @@ export const subagentText = (parentId: string, text: string): ScenarioStep =>
     parent_tool_use_id: parentId,
   })
 
+/** The report a subagent hands back through a call of its own (see handbackOf in feed/tasks.ts). */
+export const SUBAGENT_REPORT = [
+  '### Environment variables',
+  '',
+  '- `src/config/env.ts` reads five of them, lines 4 to 21.',
+  '- `src/server/bootstrap.ts:17` reads `PORT` past the config helper.',
+  '',
+  'Everything else goes through the helper.',
+].join('\n')
+
+export const subagentHandback = (parentId: string, message: string): ScenarioStep =>
+  agent({
+    type: 'assistant',
+    message: { content: [{ type: 'tool_use', id: `${parentId}-back`, name: 'SubagentHandback', input: { message } }] },
+    parent_tool_use_id: parentId,
+  })
+
 /** A thought that arrives as a finished block at once - as from a replayed history, without streaming. */
 export const think = (thought: string): ScenarioStep =>
   agent({

@@ -373,6 +373,12 @@ export interface TaskItem {
   /** Empty while the task runs; after it ends, exactly how it ended. */
   outcome?: TaskOutcome
   /**
+   * The agent's last word is its report, and the log already ends with it - so whatever announces the end
+   * afterwards adds nothing (see noteSubagent). Taken back by the next tool call: what was said before one
+   * is a remark on the way rather than the answer.
+   */
+  reported?: boolean
+  /**
    * The subagent was launched in the background: the turn that called it ends without waiting for it,
    * and the result arrives later as a separate notification. Such a card survives even an interrupted
    * turn - Stop stops what the turn stood for, while the background work ran apart from it (see

@@ -785,7 +785,9 @@ export const Feed = ({
     const registry = highlightRegistry()
     if (!registry) return
     if (!paint || paint.length === 0) {
-      registry.delete(HIGHLIGHT_NAME)
+      // Only its own paint: the name is one for the page, and a feed in a window over this one (see
+      // SubagentWindow) has none of its own to take away.
+      if (painted.current) registry.delete(HIGHLIGHT_NAME)
       painted.current = undefined
       return
     }
@@ -851,7 +853,7 @@ export const Feed = ({
   // The paint goes with the feed it was painted over.
   useEffect(
     () => () => {
-      highlightRegistry()?.delete(HIGHLIGHT_NAME)
+      if (painted.current) highlightRegistry()?.delete(HIGHLIGHT_NAME)
     },
     [],
   )

@@ -1280,6 +1280,10 @@ export const de: Dict = {
     task: {
       /** The heading over a subagent's errand inside its card in the feed (see TaskCard). */
       errand: 'DER AUFTRAG',
+      /** On a finished subagent's card: everything it did, read off its own transcript (see SubagentWindow). */
+      fullLog: 'Ganzes Protokoll',
+      /** In that window, when the transcript is not on this machine. */
+      missing: 'Sein eigenes Protokoll liegt nicht auf diesem Rechner - das hier hat das Gespräch behalten.',
       closed: {
         replay: 'Wie das ausging, steht nicht im gespeicherten Gespräch.',
         exited: 'Die Sitzung endete, bevor das hier zurückkam.',

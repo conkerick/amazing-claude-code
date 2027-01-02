@@ -881,6 +881,38 @@ internal class ProjectCatalog(
         }
     }
 
+    /**
+     * A page of what one subagent did, read off that agent's own transcript (see [SubagentLog]).
+     *
+     * Addressed at whoever asked and off the event thread, like the two above. [before] is the line the window
+     * begins with; without it the answer is the end of the transcript, which is where the report is. Nothing in it
+     * means this machine has no such file, and the window says so.
+     */
+    fun sendSubagentLog(clientId: String, sessionId: String, agentId: String, before: String?) {
+        val conversationId = hub.conversations.conversationIdOf(sessionId)
+
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val page = SubagentLog.page(project.basePath, conversationId, agentId, before)
+
+            hub.emitTo(
+                clientId,
+                buildJsonObject {
+                    put("type", "subagentLog")
+                    put("agentId", agentId)
+                    // A line torn by a process killed mid-write is left out: thrown on, it would leave the window
+                    // waiting for an answer that never comes.
+                    putJsonArray("entries") {
+                        for (line in page?.lines.orEmpty()) {
+                            runCatching { Json.parseToJsonElement(line) }.getOrNull()?.let { add(it) }
+                        }
+                    }
+                    page?.cursor?.let { put("cursor", it) }
+                    if (before != null) put("before", before)
+                }.toString(),
+            )
+        }
+    }
+
     // --- The improve button --------------------------------------------------------
 
     /**

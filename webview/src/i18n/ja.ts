@@ -1272,6 +1272,10 @@ export const ja: Dict = {
     task: {
       /** The heading over a subagent's errand inside its card in the feed (see TaskCard). */
       errand: '依頼した内容',
+      /** On a finished subagent's card: everything it did, read off its own transcript (see SubagentWindow). */
+      fullLog: '全記録',
+      /** In that window, when the transcript is not on this machine. */
+      missing: 'このエージェント自身の記録はこのマシンにありません。会話に残っている内容を表示しています。',
       closed: {
         replay: 'どう終わったかは保存された会話に残っていません。',
         exited: '結果が返る前にセッションが終わりました。',

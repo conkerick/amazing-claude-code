@@ -4,6 +4,7 @@ import { useAgentTranscripts } from '../../hooks/useAgentTranscript'
 import { useNow } from '../../hooks/useNow'
 import { useT } from '../../i18n'
 import s from '../feed.module.css'
+import { AgentWindow } from './AgentWindow'
 import { agentFacts } from './WorkflowRun'
 
 interface WorkflowAgentViewProps {
@@ -47,90 +48,62 @@ export const WorkflowAgentView = ({ agent, live, onClose }: WorkflowAgentViewPro
     transcripts.request(agentId, state)
   }, [agentId, state, transcripts])
 
-  /*
-   * Escape closes it, in the capture phase and ahead of the panel's own handler - which would stop the
-   * turn instead, exactly as the search window and the confirm dialog guard against (see Search.tsx).
-   */
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing || event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      onClose()
-    }
-
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [onClose])
+  const dot = dotOf(agent, live)
 
   return (
-    <>
-      {/* Clicking beside the window closes it, like the menus - and the shade says the feed is still
-          there rather than replaced. */}
-      <div className={s.agentScrim} onClick={onClose} />
-      <div className={s.agentWindow} role="dialog" aria-label={agent.label}>
-        <div className={s.agentWindowHead}>
-          <span className={s.agentWindowDot} data-state={dotOf(agent, live)} aria-hidden="true" />
-          <span className={s.agentWindowLabel}>{agent.label}</span>
-          {/* The very facts the line carried, because the window stands over that line: how long it took,
-              what it cost, and anything unusual about it (see agentFacts). */}
-          <span className={s.agentWindowFacts}>
-            {agentFacts(agent, t, now, { dropped: dotOf(agent, live) === 'dropped', error: false })}
-          </span>
-          <div className={s.spacer} />
-          {/* The model is worth a word here and nowhere else: on the line it would be one fact too many
-              in a column of forty, and in the window it answers "who was this run by". */}
-          {agent.model ? <span className={s.agentWindowModel}>{agent.model}</span> : null}
-          <button type="button" className={s.agentWindowClose} onClick={onClose} aria-label={t.common.close}>
-            ×
-          </button>
-        </div>
+    <AgentWindow
+      label={agent.label}
+      state={dot}
+      // The very facts the line carried, because the window stands over that line: how long it took, what it
+      // cost, and anything unusual about it (see agentFacts).
+      facts={agentFacts(agent, t, now, { dropped: dot === 'dropped', error: false })}
+      model={agent.model}
+      onClose={onClose}
+    >
+      <div className={s.agentWindowBody}>
+        {agent.error ? <div className={s.agentWindowError}>{agent.error}</div> : null}
 
-        <div className={s.agentWindowBody}>
-          {agent.error ? <div className={s.agentWindowError}>{agent.error}</div> : null}
+        {prompt ? (
+          <>
+            <div className={s.taskPromptLabel}>{t.feed.task.errand}</div>
+            {/* Line breaks and all, like a subagent's errand in its own card: a prompt is a document
+                rather than a sentence, and reflowed into a paragraph it stops being readable. */}
+            <div className={s.agentWindowText}>{prompt}</div>
+          </>
+        ) : null}
 
-          {prompt ? (
-            <>
-              <div className={s.taskPromptLabel}>{t.feed.task.errand}</div>
-              {/* Line breaks and all, like a subagent's errand in its own card: a prompt is a document
-                  rather than a sentence, and reflowed into a paragraph it stops being readable. */}
-              <div className={s.agentWindowText}>{prompt}</div>
-            </>
-          ) : null}
+        {steps.length > 0 ? (
+          <>
+            <div className={s.taskPromptLabel}>{t.feed.workflow.steps}</div>
+            <div className={s.agentWindowSteps}>
+              {steps.map((step, index) => (
+                <div key={index} className={s.agentWindowStep}>
+                  {step}
+                </div>
+              ))}
+            </div>
+          </>
+        ) : null}
 
-          {steps.length > 0 ? (
-            <>
-              <div className={s.taskPromptLabel}>{t.feed.workflow.steps}</div>
-              <div className={s.agentWindowSteps}>
-                {steps.map((step, index) => (
-                  <div key={index} className={s.agentWindowStep}>
-                    {step}
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : null}
+        {output ? (
+          <>
+            <div className={s.taskPromptLabel}>{t.feed.workflow.returned}</div>
+            <div className={s.agentWindowText}>{output}</div>
+          </>
+        ) : null}
 
-          {output ? (
-            <>
-              <div className={s.taskPromptLabel}>{t.feed.workflow.returned}</div>
-              <div className={s.agentWindowText}>{output}</div>
-            </>
-          ) : null}
-
-          {/* Said only when it changes what is above: a body standing on the report's previews looks
-              whole, and comparing two agents by the first 400 characters of their answers is comparing
-              their JSON braces. */}
-          {transcript?.truncated === true ? <div className={s.workflowNote}>{t.feed.workflow.cut}</div> : null}
-          {transcript?.state === 'missing' ? (
-            <div className={s.workflowNote}>{t.feed.workflow.noTranscript}</div>
-          ) : null}
-          {transcript?.state === 'loading' && !output ? (
-            <div className={s.workflowNote}>{t.feed.workflow.reading}</div>
-          ) : null}
-        </div>
+        {/* Said only when it changes what is above: a body standing on the report's previews looks
+            whole, and comparing two agents by the first 400 characters of their answers is comparing
+            their JSON braces. */}
+        {transcript?.truncated === true ? <div className={s.workflowNote}>{t.feed.workflow.cut}</div> : null}
+        {transcript?.state === 'missing' ? (
+          <div className={s.workflowNote}>{t.feed.workflow.noTranscript}</div>
+        ) : null}
+        {transcript?.state === 'loading' && !output ? (
+          <div className={s.workflowNote}>{t.feed.workflow.reading}</div>
+        ) : null}
       </div>
-    </>
+    </AgentWindow>
   )
 }
 

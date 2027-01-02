@@ -2111,6 +2111,7 @@ internal class ClaudeSession(
                     forkAt = fork.at,
                     promptSuggestions = suggestionsWanted &&
                         ClaudeExecutable.supportsFlag(executable, ClaudeLaunch.PROMPT_SUGGESTIONS_FLAG),
+                    subagentText = ClaudeExecutable.supportsFlag(executable, ClaudeLaunch.SUBAGENT_TEXT_FLAG),
                 ),
             )
             .withWorkingDirectory(workingDirectory?.let { Path.of(it) })

@@ -192,7 +192,10 @@ export const mainStatusOf = (panel: PanelState, answeredAsks: string[]): AgentSt
   return panel.status === 'running' ? 'running' : 'idle'
 }
 
-/** A batch hidden by clearFinishedAgents disappears from the dropdown - the history itself went nowhere. */
+/**
+ * A batch hidden by clearFinishedAgents disappears from the dropdown - the history itself went nowhere. One
+ * resumed after that is at work again, and comes back (see applyTaskStarted).
+ */
 export const buildAgentTabs = (
   panel: PanelState,
   answeredAsks: string[],
@@ -200,7 +203,7 @@ export const buildAgentTabs = (
 ): AgentTab[] => {
   const waiting = agentsWaiting(panel.items, answeredAsks)
   return panel.items
-    .filter((item): item is TaskItem => item.kind === 'task' && !hiddenTaskIds.has(item.id))
+    .filter((item): item is TaskItem => item.kind === 'task' && (item.pending || !hiddenTaskIds.has(item.id)))
     .map((task) => ({
       id: task.id,
       label: agentLabel(task),

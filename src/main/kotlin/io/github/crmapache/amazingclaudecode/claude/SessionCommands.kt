@@ -619,6 +619,14 @@ internal class SessionCommands(private val hub: ClaudeSessionHub) {
             // unfolded - see WorkflowAgents.
             "agentTranscript" -> hub.catalog.sendAgentTranscript(clientId, sessionId, field("agentId"))
 
+            // What one subagent did, for the window its card opens - see SubagentLog.
+            "subagentLog" -> hub.catalog.sendSubagentLog(
+                clientId,
+                sessionId,
+                agentId = field("agentId"),
+                before = field("before").ifEmpty { null },
+            )
+
             // A page further back than what the journal's own catch-up handed over - see
             // ClaudeHistory.page. "before" absent asks for the transcript's own last page.
             "historyPage" -> hub.catalog.sendHistoryPage(clientId, sessionId, field("before").ifEmpty { null })

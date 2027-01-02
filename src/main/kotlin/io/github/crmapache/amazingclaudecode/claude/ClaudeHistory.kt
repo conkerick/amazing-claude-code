@@ -248,6 +248,14 @@ internal object ClaudeHistory {
         }
 
     /**
+     * A page of a subagent's own transcript, [file] - see SubagentLog. An ordinary conversation in a file of its
+     * own, so it is cut the way any other is; a fork it never is, and there is no lineage to look up.
+     */
+    fun subagent(file: File, before: String?): Page =
+        Lineages({ file }, { null })
+            .page(file.nameWithoutExtension, before, pageSize = OPENING_PAGE_MESSAGES, maxChars = OPENING_PAGE_CHARS)
+
+    /**
      * How much of a conversation a tab opens with, and how much one press of "load earlier" brings -
      * counted in messages rather than in the transcript's lines (see [drawsOwnRow]).
      */

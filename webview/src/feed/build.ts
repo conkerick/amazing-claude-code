@@ -3,6 +3,7 @@ import type {
   AgentRateLimitEvent,
   AgentSystemEvent,
   AgentUsage,
+  AgentUserEvent,
   CarryOnReason,
   ContentBlock,
   MessageContent,
@@ -20,12 +21,15 @@ import { askTokens } from './askDraft'
 import { declineSuggestion, takeSuggestion, withoutSuggestion } from './suggestion'
 import {
   appendAgentLog,
+  applyReplayedHandback,
   applyReplayedTaskNotification,
   applyTaskNotification,
   applyTaskProgress,
   applyTaskStarted,
+  handbackOf,
   mapTool,
   noteSubagent,
+  spokenLines,
 } from './tasks'
 import { replayedMessage } from './replayed'
 import { applyChangesReverted, closeChanges, noteChanges, settleChanges } from './changes'
@@ -1713,7 +1717,9 @@ const applyAgentEvent = (
       const blocks = blocksOf(event.message.content)
       // A task's own report about its end: in a replay this record is all that is left of it - the event
       // it arrives by in a live run is not kept anywhere (see applyReplayedTaskNotification).
-      const noted = replay ? applyReplayedTaskNotification(state, blocks, now) : state
+      const noted = replay
+        ? applyReplayedTaskNotification(applyReplayedHandback(state, event, now), blocks, now)
+        : state
       // In a live conversation a person's message lands in the feed at the moment of sending (see
       // 'prompt'), and the same thing out of the stream would double it. In a replay there was nobody to
       // put it there: that record is the only trace that the person said anything at all, and without it
@@ -1723,7 +1729,7 @@ const applyAgentEvent = (
       // that line there, and the transcript kept only the tool's result (see addReplayedAnswers).
       const withAnswers = replay ? addReplayedAnswers(withPrompt, event, now) : withPrompt
       // What the results changed goes into the turn's list on the way (see feed/changes.ts).
-      return noteChanges(applyToolResults(withAnswers, blocks, now, replay), event, blocks)
+      return noteChanges(applyToolResults(withAnswers, event, blocks, now, replay), event, blocks)
     }
 
     case 'result': {
@@ -2138,7 +2144,9 @@ const applyAssistant = (
     }
 
     if (block.type === 'tool_use') {
-      next = applyToolUse(next, block, now, replay)
+      // In a subagent's own transcript its report is a call, and it is the answer of that conversation.
+      const report = handbackOf(block)
+      next = report ? addAnswer(next, undefined, report, uuid) : applyToolUse(next, block, now, replay)
     }
   }
 
@@ -2711,6 +2719,7 @@ const addReplayedAnswers = (
 
 const applyToolResults = (
   state: PanelState,
+  event: AgentUserEvent,
   blocks: ContentBlock[],
   now: number,
   /** A past conversation's replay rather than a live turn - see applyAgentEvent. */
@@ -2724,6 +2733,9 @@ const applyToolResults = (
   const due = !replay && state.ownSwap ? true : state.ownSwapDue
 
   const startedAt = { ...state.startedAt }
+
+  // It belongs to the event rather than to a block, so it is trusted only beside a single result (see noteChanges).
+  const structured = results.length === 1 ? (event.tool_use_result ?? event.toolUseResult) : undefined
 
   const resolveTool = (item: ToolItem): ToolItem => {
     const result = results.find((candidate) => candidate.tool_use_id === item.id)
@@ -2759,12 +2771,17 @@ const applyToolResults = (
       )
       if (!result) return item
 
+      // The agent's own name, which its transcript is filed under. Live it has already come with task_started;
+      // in a replay that event never did, and this is the only place left that says it.
+      const agentId = typeof structured?.agentId === 'string' ? structured.agentId : undefined
+      const taskId = item.taskId ?? agentId
+
       const text = resultToText(result.content)
       // Not the outcome yet - merely a confirmation that a background subagent has started. We wait for
       // its real end through task_notification rather than putting the card out on the CLI's first word.
       // We also mark it background along the way: the turn's end does not close such a card (see
       // closeUnfinished), its outcome notification arrives after it.
-      if (ASYNC_AGENT_LAUNCHED.test(text)) return item.background ? item : { ...item, background: true }
+      if (ASYNC_AGENT_LAUNCHED.test(text)) return { ...item, taskId, background: true }
 
       const started = state.startedAt[item.id]
       const duration = started ? formatDuration(now - started) : ''
@@ -2772,13 +2789,23 @@ const applyToolResults = (
 
       const isError = result.is_error === true
       const tone = isError ? ('bad' as const) : ('ok' as const)
+      // The text form wraps the report in a preamble meant for the model; the structured half holds the report
+      // alone. And none of it is needed when the agent's own stream has already brought it.
+      const report = (agentId && resultToText(structured?.content)) || text
+      const spoken = spokenLines(report)
+      // A CLI that forwards none of the agent's words announces the end with the report and then returns it.
+      const announced = item.log.at(-spoken.length)?.text === spoken[0]?.text
+      const lines = (item.reported || announced) && !isError ? [] : spoken
       return {
         ...item,
+        taskId,
         pending: false,
         percent: 100,
-        duration,
+        // The end announced before this one has already counted it, and the start is gone with it.
+        duration: duration || item.duration,
         outcome: isError ? ('failed' as const) : ('ok' as const),
-        log: appendAgentLog(item.log, detailFor(text).map((line): DetailLine => ({ ...line, tone }))),
+        reported: item.reported || (!isError && spoken.length > 0),
+        log: appendAgentLog(item.log, lines.map((line): DetailLine => ({ ...line, tone }))),
       }
     }
 
