@@ -1949,6 +1949,7 @@ export const ko: Dict = {
       photoTooBig: '이 사진은 줄여도 너무 커요.',
       photoTooBigOldIde: '컴퓨터의 플러그인은 작은 사진만 받아요. 이 사진을 보내려면 플러그인을 업데이트하세요.',
       photoUnreadable: '이 파일은 이미지로 열 수 없어요.',
+      notPicture: '여기에는 이미지만 첨부할 수 있어요.',
       sending: '보내는 중…',
       notDelivered: '전달되지 않음',
       retry: '다시 보내기',

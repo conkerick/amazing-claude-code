@@ -1956,6 +1956,7 @@ export const zh: Dict = {
       photoTooBig: '这张照片即使缩小后也太大了。',
       photoTooBigOldIde: '电脑上的插件只接受小照片。更新插件后才能发送这张。',
       photoUnreadable: '这个文件无法作为图片打开。',
+      notPicture: '这里只能添加图片。',
       sending: '发送中…',
       notDelivered: '未送达',
       retry: '重试',

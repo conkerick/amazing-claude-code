@@ -1149,6 +1149,11 @@ type ShellMessageBody =
    */
   | { type: 'calmColors'; vivid: number; on?: boolean }
   /**
+   * Which key sends a message, on its own for the same two readers as the colours above: the client behind
+   * the relay never sees `init`, and it may well be open on a laptop with a keyboard (see remoteSendKey).
+   */
+  | { type: 'sendKey'; key: string }
+  /**
    * Which indicators around the input field are switched off, after somebody flipped one - in this window
    * or another (the setting is the machine's). A joining window learns it from `init` and then from this,
    * in that order (see PROJECT_ORDER in ClaudeSessionHub). Never sent to a phone.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { sameModel } from '../../catalog'
 import { AgentStreamView } from '../../components/AgentStreamView'
 import { fastModeShown } from '../../feed/fastMode'
@@ -15,6 +15,7 @@ import { agentsWaiting, awaiting, buildAgentTabs, mainStatusOf, streamStatus } f
 import { countSessionImages } from '../../feed/tokens'
 import { openedAgentOf } from '../../feed/workflow'
 import type { FeedItem, TaskItem, TodoItem } from '../../feed/types'
+import type { Drafts } from '../drafts'
 import type { ProjectFacts } from '../facts'
 import type { PhotoRoad } from '../images'
 import type { Unconfirmed, UnconfirmedState } from '../outbox'
@@ -61,6 +62,8 @@ interface ThreadProps {
    * next one, naming a card by a number that means something else there.
    */
   chat: string
+  /** What is written and not sent, in every conversation - see mobile/drafts.ts. */
+  drafts: Drafts
   title: string
   project: string
   /** Every conversation of this project, for the strip of tabs and the sheet behind it. */
@@ -172,6 +175,7 @@ export const Thread = ({
   feed,
   cards,
   chat,
+  drafts,
   title,
   project,
   siblings,
@@ -233,15 +237,6 @@ export const Thread = ({
 
   /** A side question taken into the chat: put into the field, where the agent has its tools (see Composer.fill). */
   const [fill, setFill] = useState<{ text: string; nonce: number } | undefined>(undefined)
-
-  // A message a rewind gave back, into the same field by the same road - see [refill].
-  useEffect(() => {
-    if (!refill) return
-    setFill(refill)
-    onRefilled?.()
-    // Keyed on the refill alone: the handler is a fresh closure every render and changes nothing here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refill])
 
   /**
    * What this conversation is waiting to say, held by the IDE and fired by it when the turn ends.
@@ -358,7 +353,7 @@ export const Thread = ({
               {/* The group's colour, as at the desk: a fork and its parent carry one bar, so which
                   conversation a tab grew out of is answered without reading a word (see tabs.ts). */}
               <span className={m.tabBar} style={{ background: groupColor(session.groupId) }} />
-              <span className={`${m.tabDot} ${dotClass(session)}`} />
+              <span className={`${m.dot} ${dotClass(session)}`} />
               {session.depth > 0 ? <span className={m.tabFork}>⑂</span> : null}
               <span className={m.tabLabel}>{session.title}</span>
             </button>
@@ -483,6 +478,9 @@ export const Thread = ({
         <TerminalCard state={feed.terminal} />
 
         <Composer
+          key={chat}
+          drafts={drafts}
+          draftKey={chat}
           facts={facts}
           photos={photos}
           context={context}
@@ -504,7 +502,13 @@ export const Thread = ({
           onDropQuote={onDropQuote}
           onSend={onSend}
           onQueue={onQueue}
-          fill={fill}
+          // What a rewind gave back goes straight from its own conversation's entry: by way of this screen's
+          // state it could land in the field of the next one.
+          fill={refill ?? fill}
+          onFilled={() => {
+            setFill(undefined)
+            onRefilled?.()
+          }}
           unsent={unsent}
           onRetry={onRetry}
           onDiscard={onDiscard}

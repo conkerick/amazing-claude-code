@@ -184,6 +184,19 @@ internal class ProjectCatalog(
     }
 
     /**
+     * Which key sends a message, as a fact of its own for the same two reasons as the colours above: the
+     * client behind the relay is never sent `init`, and it may be open on a laptop, where the key matters.
+     */
+    fun sendSendKey() {
+        hub.broadcastProject(
+            buildJsonObject {
+                put("type", "sendKey")
+                put("key", ClaudePreferences.sendKey)
+            }.toString(),
+        )
+    }
+
+    /**
      * Which indicators around the input field are switched off. A fact of its own for the second of the
      * calm colours' two reasons only: the setting is machine-wide, so another window has to apply a change
      * at once rather than after a restart. The first reason does not apply - it is not in the phone's

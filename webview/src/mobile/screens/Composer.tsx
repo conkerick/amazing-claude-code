@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Microphone } from '../../components/Microphone'
 import { FAST_MARK, type FastModeShown } from '../../feed/fastMode'
 import { asideQuestion } from '../../feed/side'
@@ -6,7 +6,7 @@ import { Ring } from '../../components/StatusBar'
 import { QueueLine } from '../../components/QueueLine'
 import { effortShortLabel, modeShortLabel, modelLabel } from '../../catalog'
 import { atQueryInText, matchFiles } from '../../feed/files'
-import { appendChip, matchCommands, slashQuery, type CommandEntry } from '../../feed/slash'
+import { appendChip, matchCommands, requiresArgument, slashQuery, type CommandEntry } from '../../feed/slash'
 import { composePrompt, imageAttachments, trimTrailingSpace } from '../../feed/tokens'
 import { formatDuration } from '../../feed/tools'
 import type { QueuedMessage } from '../../protocol'
@@ -22,10 +22,12 @@ import {
   weekBudgetToday,
 } from '../../feed/usage'
 import { useNow } from '../../hooks/useNow'
-import { encodeImage, IMAGE_MINIMUM, type PhotoRoad, type PickedImage } from '../images'
+import { encodeImage, IMAGE_MINIMUM, pastedFiles, saysNotPicture, type PhotoRoad, type PickedImage } from '../images'
+import { keepDraft, type Drafts } from '../drafts'
 import { phoneCommands, type ProjectFacts } from '../facts'
 import { Limits } from './Limits'
 import { voiceJoin, voiceMessage } from '../../feed/voice'
+import { onComputer, remoteEnterAction } from '../../sendKey'
 import type { PhoneDictation } from '../useDictation'
 import type { Unconfirmed, UnconfirmedState } from '../outbox'
 import m from '../mobile.module.css'
@@ -42,6 +44,12 @@ export interface OutgoingPrompt {
 }
 
 interface ComposerProps {
+  /**
+   * What every field holds unsent, and which of them this one is. Read once, on the way in: a field for
+   * another [draftKey] is another field, so the caller gives it as the `key` too.
+   */
+  drafts: Drafts
+  draftKey: string
   facts: ProjectFacts
   /** How big this machine lets a photo be - see PhotoRoad. */
   photos: PhotoRoad
@@ -71,6 +79,8 @@ interface ComposerProps {
    * SideQuestionCard). A new [nonce] is a new request, so the same question can be put back twice.
    */
   fill?: { text: string; nonce: number }
+  /** The text is in the field - it is not to be put into the next conversation's one as well. */
+  onFilled?: () => void
   /** What was sent here and not yet confirmed by the IDE - see mobile/outbox.ts. */
   unsent: { item: Unconfirmed; state: Exclude<UnconfirmedState, 'quiet'> }[]
   onRetry: (id: string) => void
@@ -103,6 +113,8 @@ const CONTEXT_TICKS = [20, 40, 60, 80]
 
 /** How many picked files did not become photos, by why - see [refusalText]. */
 interface Refused {
+  /** Not a picture at all, by its own word. */
+  notPicture: number
   /** Not a picture this browser can open. */
   unreadable: number
   /** Too big even at the smallest step, on a message of its own. */
@@ -119,6 +131,7 @@ interface Refused {
  */
 const refusalText = (t: Dict, refused: Refused, photos: PhotoRoad): string => {
   const words = t.mobile.composer
+  if (refused.notPicture > 0) return words.notPicture
   if (refused.unreadable > 0) return words.photoUnreadable
   if (refused.tooBig > 0) return photos.parts ? words.photoTooBig : words.photoTooBigOldIde
   if (refused.noRoom > 0) return words.photosDropped(refused.noRoom)
@@ -202,6 +215,8 @@ const MeterValue = ({ ring }: { ring: RingFacts }) =>
  * leave the explanation about nine characters.
  */
 export const Composer = ({
+  drafts,
+  draftKey,
   facts,
   photos,
   context,
@@ -219,6 +234,7 @@ export const Composer = ({
   onSend,
   onQueue,
   fill,
+  onFilled,
   unsent,
   onRetry,
   onDiscard,
@@ -231,9 +247,26 @@ export const Composer = ({
 }: ComposerProps) => {
   const t = useT()
   const now = useNow()
-  const [draft, setDraft] = useState('')
-  const [caret, setCaret] = useState(0)
-  const [attached, setAttached] = useState<PickedImage[]>([])
+  const [draft, setDraft] = useState(() => drafts.get(draftKey)?.text ?? '')
+  const [caret, setCaret] = useState(draft.length)
+  const [attached, setAttached] = useState<PickedImage[]>(() => drafts.get(draftKey)?.images ?? [])
+  /** The same list as it stands this instant - a batch of photos begins after the render that queued it. */
+  const attachedNow = useRef<PickedImage[]>(attached)
+  const keepAttached = useCallback((images: PickedImage[]) => {
+    attachedNow.current = images
+    setAttached(images)
+  }, [])
+
+  // From an effect and nowhere else: a batch of photos that ends after this field is gone must not write its
+  // old list over what the conversation holds by then. Such a photo is dropped.
+  useEffect(
+    () => keepDraft(drafts, draftKey, { text: draft, images: attached }, Date.now()),
+    [drafts, draftKey, draft, attached],
+  )
+
+  /** Batches still being made smaller, one after another: side by side each would spend the whole budget. */
+  const [encoding, setEncoding] = useState(0)
+  const batches = useRef<Promise<void>>(Promise.resolve())
   const [focused, setFocused] = useState(false)
   const [limitsOpen, setLimitsOpen] = useState(false)
 
@@ -274,6 +307,8 @@ export const Composer = ({
   useEffect(() => {
     if (fillNonce === undefined || fillText.current === undefined) return
     setDraft(fillText.current)
+    onFilled?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fillNonce])
   const [attachError, setAttachError] = useState('')
 
@@ -402,16 +437,19 @@ export const Composer = ({
     [at, caret, replace],
   )
 
-  const attach = useCallback(
-    async (files: FileList | null) => {
-      if (!files || files.length === 0) return
-      setAttachError('')
-
-      let budget = photos.total - attached.reduce((sum, image) => sum + image.weight, 0)
+  const encodeBatch = useCallback(
+    async (files: File[]) => {
+      let budget = photos.total - attachedNow.current.reduce((sum, image) => sum + image.weight, 0)
       const added: PickedImage[] = []
-      const refused: Refused = { unreadable: 0, tooBig: 0, noRoom: 0 }
+      const refused: Refused = { notPicture: 0, unreadable: 0, tooBig: 0, noRoom: 0 }
 
-      for (const file of Array.from(files)) {
+      for (const file of files) {
+        // Before the room left, or a document would be told to wait for the next message.
+        if (saysNotPicture(file)) {
+          refused.notPicture += 1
+          continue
+        }
+
         if (budget < IMAGE_MINIMUM) {
           refused.noRoom += 1
           continue
@@ -435,10 +473,24 @@ export const Composer = ({
         budget -= image.weight
       }
 
-      if (added.length > 0) setAttached((current) => [...current, ...added])
-      setAttachError(refusalText(t, refused, photos))
+      if (added.length > 0) keepAttached([...attachedNow.current, ...added])
+      const refusal = refusalText(t, refused, photos)
+      if (refusal) setAttachError(refusal)
     },
-    [attached, photos, t],
+    [keepAttached, photos, t],
+  )
+
+  const attach = useCallback(
+    (files: File[]) => {
+      if (files.length === 0) return
+      setAttachError('')
+      setEncoding((count) => count + 1)
+
+      const run = () => encodeBatch(files).finally(() => setEncoding((count) => count - 1))
+      // After a batch that failed as well: one bad file must not close the door behind it.
+      batches.current = batches.current.then(run, run)
+    },
+    [encodeBatch],
   )
 
   /**
@@ -480,18 +532,49 @@ export const Composer = ({
       else onSend(prompt)
 
       setDraft('')
-      setAttached([])
+      keepAttached([])
       setAttachError('')
       setDismissedAt(null)
     },
-    [compose, onQueue, onSend],
+    [compose, keepAttached, onQueue, onSend],
   )
 
-  const canSubmit = (draft.trim().length > 0 || attached.length > 0) && connected
+  // Not while a photo is being made smaller: the message would go without it, and it would turn up in the next.
+  const canSubmit = (draft.trim().length > 0 || attached.length > 0) && connected && encoding === 0
 
   // A side question - `/btw` (see feed/side): it goes beside the work rather than into it, has no queue to
   // wait in, and the button says so, as at the desk.
   const aside = forConversation && asideQuestion(draft) !== null
+
+  /** The keys of a computer's keyboard - the panel's own rules, see handleKeyDown in components/Composer. */
+  const pressKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // An input method is composing, and its keys are its own. Safari says so only by the code 229: the Enter
+    // that takes a candidate arrives there with the composition already over.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+
+    if (event.key === 'Escape' && showing) {
+      event.preventDefault()
+      setDismissedAt(suggestQuery)
+      return
+    }
+
+    if (event.key !== 'Enter') return
+
+    const [command] = commandMatches
+    const [file] = fileMatches
+    // A command typed in full has nothing left to pick - except one that is nothing without its argument.
+    const typedInFull =
+      commandQuery !== null && commandMatches.some((one) => one.id === commandQuery) && !requiresArgument(commandQuery)
+
+    const action = remoteEnterAction(facts.sendKey, onComputer(), showing && !typedInFull, event)
+    if (action === 'newline') return
+    event.preventDefault()
+
+    if (action === 'send') {
+      if (canSubmit) submit(false)
+    } else if (command) pickCommand(command)
+    else if (file) pickFile(file)
+  }
 
   return (
     <>
@@ -736,7 +819,7 @@ export const Composer = ({
                 type="button"
                 className={m.attachRemove}
                 aria-label={t.mobile.composer.removeImage(image.name)}
-                onClick={() => setAttached((current) => current.filter((one) => one.id !== image.id))}
+                onClick={() => keepAttached(attachedNow.current.filter((one) => one.id !== image.id))}
               >
                 ×
               </button>
@@ -747,7 +830,19 @@ export const Composer = ({
 
       {attachError ? <p className={m.attachError}>{attachError}</p> : null}
 
-      <div className={m.boxWrap}>
+      <div
+        className={m.boxWrap}
+        // Files only: dragged text is the field's own. A file dropped here and left to the browser opens in place
+        // of this page.
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes('Files')) event.preventDefault()
+        }}
+        onDrop={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return
+          event.preventDefault()
+          attach(Array.from(event.dataTransfer.files))
+        }}
+      >
         <div className={`${m.box} ${focused ? m.boxFocused : ''}`}>
           {forConversation && (
             <div className={m.ctxRow} aria-hidden="true">
@@ -773,14 +868,21 @@ export const Composer = ({
             value={draft}
             rows={1}
             placeholder={connected ? (placeholder ?? t.mobile.composer.say) : t.mobile.composer.reconnecting}
-            // Not "send": there is a Send button under the field, and Enter here makes a new line. A
-            // key cap that says one thing and does another is worse than a plain one.
+            // Not "send": there is a Send button under the field, and Enter on a phone's keyboard makes a new
+            // line. A key cap that says one thing and does another is worse than a plain one.
             enterKeyHint="enter"
             onChange={(event) => {
               setDraft(event.target.value)
               setCaret(event.target.selectionStart ?? event.target.value.length)
             }}
             onSelect={(event) => setCaret((event.target as HTMLTextAreaElement).selectionStart ?? 0)}
+            onKeyDown={pressKey}
+            onPaste={(event) => {
+              const files = pastedFiles(event.clipboardData)
+              if (!files) return
+              event.preventDefault()
+              attach(files)
+            }}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
           />
@@ -904,7 +1006,7 @@ export const Composer = ({
           accept="image/*"
           multiple
           onChange={(event) => {
-            void attach(event.target.files)
+            attach(Array.from(event.target.files ?? []))
             // Cleared so that picking the same photo twice in a row fires the change a second time.
             event.target.value = ''
           }}

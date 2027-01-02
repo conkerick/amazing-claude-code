@@ -1,5 +1,6 @@
 import { ASIDE_COMMAND } from '../feed/side'
 import { calmVividOf } from '../calmColors'
+import { normalizeSendKey, type SendKey } from '../sendKey'
 import type { CommandEntry, CommandHint } from '../feed/slash'
 import { buildCommands, withAdded } from '../feed/slash'
 import { withBranch, type BranchFacts } from '../feed/branch'
@@ -74,6 +75,8 @@ export interface ProjectFacts extends UsageFacts, BranchFacts {
    * and then the ladder, which is what the screen has always drawn.
    */
   calmVivid?: number
+  /** Which key sends a message at that desk, by the same route - see remoteSendKey for how it is obeyed here. */
+  sendKey?: SendKey
   /**
    * The models added by hand at that desk (see CustomModels.tsx), so this screen offers the same list
    * the panel does.
@@ -179,6 +182,7 @@ export const isFact = (message: ShellMessage): boolean =>
   message.type === 'commands' ||
   message.type === 'locale' ||
   message.type === 'calmColors' ||
+  message.type === 'sendKey' ||
   message.type === 'customModels' ||
   message.type === 'scenarios' ||
   message.type === 'scenarioQueue' ||
@@ -231,6 +235,10 @@ export const applyFact = (facts: ProjectFacts, message: ShellMessage, watching =
      */
     case 'calmColors':
       return { ...facts, calmVivid: calmVividOf(message) }
+
+    /* Which key sends a message, on the same terms - see remoteSendKey for what is made of it here. */
+    case 'sendKey':
+      return { ...facts, sendKey: normalizeSendKey(message.key) }
 
     /* And the hand-added models, on the same terms: shown here, added only at the desk. */
     case 'customModels':

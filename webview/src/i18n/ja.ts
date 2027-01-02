@@ -1966,6 +1966,7 @@ export const ja: Dict = {
       photoTooBig: 'この写真は縮小しても大きすぎます。',
       photoTooBigOldIde: 'パソコンのプラグインは小さな写真しか受け取れません。この写真を送るにはプラグインを更新してください。',
       photoUnreadable: 'このファイルは画像として開けませんでした。',
+      notPicture: 'ここに添付できるのは画像だけです。',
       sending: '送信中…',
       notDelivered: '届いていません',
       retry: '再送',

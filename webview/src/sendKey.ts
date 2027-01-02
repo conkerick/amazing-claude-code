@@ -9,8 +9,8 @@ import type { Dict } from './i18n/en'
  * writes their prompts as several paragraphs wants it: with Enter sending, every list they type goes out
  * halfway through.
  *
- * Machine-wide, like the layout of the field it belongs to (see ClaudePreferences), and off the phone
- * altogether - there a message goes by a button under the thumb, and nothing about a keyboard applies.
+ * Machine-wide, like the layout of the field it belongs to (see ClaudePreferences). The client behind the
+ * relay obeys it on a computer and cannot set it - see [remoteSendKey].
  */
 export type SendKey = 'enter' | 'modEnter'
 
@@ -47,6 +47,24 @@ export const sendKeyOptions = (t: Dict): MenuOption[] => [
 /** The right-hand side of the row in the settings list - the key itself, not a sentence about it. */
 export const sendKeySummary = (key: SendKey): string => sendKeyCap(key)
 
+/**
+ * The key that sends in the client behind the relay, which is a phone's screen and also a page open on a laptop.
+ *
+ * Cmd/Ctrl+Enter sends everywhere: only a real keyboard has it. A bare Enter sends only where the desk says
+ * so and the page is on a computer - on a phone it is the one key there is for a new line. `desk` is
+ * undefined until the IDE says, and for good when the plugin is older than the page.
+ */
+export const remoteSendKey = (desk: SendKey | undefined, computer: boolean): SendKey =>
+  desk === 'enter' && computer ? 'enter' : 'modEnter'
+
+/**
+ * Whether this page is on a computer. No browser says whether there is a real keyboard, so the pointer is
+ * asked instead. Android is ruled out by name: with a mouse or a stylus it may answer like a laptop while
+ * the typing is still done on the glass.
+ */
+export const onComputer = (): boolean =>
+  window.matchMedia('(hover: hover) and (pointer: fine)').matches && !/android/i.test(navigator.userAgent)
+
 /** What a press of Enter does in the field, all cases in one place. */
 type EnterAction = 'send' | 'newline'
 
@@ -68,3 +86,16 @@ export const enterAction = (
   if (key === 'modEnter') return mod ? 'send' : 'newline'
   return event.shiftKey && !mod ? 'newline' : 'send'
 }
+
+/**
+ * Enter in the client behind the relay. `list` is an open hint with something in it still to pick: on a computer
+ * a bare Enter is the list's whichever key sends, as in the panel. On a phone the list is picked with a finger,
+ * and Enter stays a new line.
+ */
+export const remoteEnterAction = (
+  desk: SendKey | undefined,
+  computer: boolean,
+  list: boolean,
+  event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean },
+): EnterAction | 'pick' =>
+  computer && list && !event.metaKey && !event.ctrlKey ? 'pick' : enterAction(remoteSendKey(desk, computer), event)

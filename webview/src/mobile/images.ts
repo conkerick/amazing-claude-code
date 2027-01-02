@@ -79,6 +79,13 @@ const dataUrlWeight = (dataUrl: string): number => dataUrl.slice(dataUrl.indexOf
 export type PhotoRefusal = 'unreadable' | 'tooBig'
 
 /**
+ * Whether a file names itself as something other than a picture. Asked before it is read: what is dropped here
+ * from a computer may be an archive of any size. One with no type at all is still tried - that is how some
+ * systems hand over a photo.
+ */
+export const saysNotPicture = (file: File): boolean => file.type !== '' && !file.type.startsWith('image/')
+
+/**
  * Redraw a picked file small enough to fit `budget` base64 characters.
  *
  * `unreadable` when the file is not an image this browser can decode - an iPhone hands Safari a JPEG from
@@ -139,6 +146,22 @@ const draw = (canvas: HTMLCanvasElement, bitmap: ImageBitmap, side: number, qual
   context.drawImage(bitmap, 0, 0, width, height)
 
   return canvas.toDataURL('image/jpeg', quality)
+}
+
+/**
+ * The files of a paste, or null when the paste is the field's own business.
+ *
+ * Office puts a picture of the copied cells beside their text, so words win over files: a picture of a table can
+ * still be had with a screenshot, while its text could not be pasted at all. Words are looked for in the HTML and
+ * not in the plain text - a picture copied out of a browser or a file manager comes with its address or name there.
+ */
+export const pastedFiles = (clipboard: Pick<DataTransfer, 'files' | 'getData'>): File[] | null => {
+  // Copied out at once: the browser empties the list when the event is over.
+  const files = Array.from(clipboard.files)
+  if (files.length === 0) return null
+
+  const words = new DOMParser().parseFromString(clipboard.getData('text/html'), 'text/html').body.textContent
+  return words?.trim() ? null : files
 }
 
 /** Long enough to tell two screenshots apart, short enough for a chip on a phone. */

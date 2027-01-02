@@ -88,6 +88,7 @@ class RemoteFeedTest {
         assertEquals("usage", RemoteFeed.projectFact("""{"type":"usage","session":{"percent":12}}"""))
         assertEquals("commandHints", RemoteFeed.projectFact("""{"type":"commandHints","hints":{}}"""))
         assertEquals("commands", RemoteFeed.projectFact("""{"type":"commands","commands":["mcp__snakein__analyze"]}"""))
+        assertEquals("sendKey", RemoteFeed.projectFact("""{"type":"sendKey","key":"modEnter"}"""))
         assertEquals("files", RemoteFeed.projectFact("""{"type":"files","files":["src/main.kt"]}"""))
     }
 
@@ -326,6 +327,7 @@ class RemoteFeedTest {
         assertFalse(RemoteFeed.isOverview("usage"))
         assertFalse(RemoteFeed.isOverview("mcpServers"))
         assertFalse(RemoteFeed.isOverview("accounts"))
+        assertFalse(RemoteFeed.isOverview("sendKey"))
     }
 
     /** The same answers, on the summaries of runs that are over. */

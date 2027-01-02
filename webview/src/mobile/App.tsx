@@ -32,6 +32,7 @@ import {
   tickFeed,
   type MobileFeed,
 } from './feed'
+import { forgetDrafts, loadDrafts } from './drafts'
 import { Link, type LinkState, type SessionLaunch } from './link'
 import {
   confirmed,
@@ -256,6 +257,9 @@ export const App = () => {
    * screen. By chat, because a quote taken in one conversation has no business standing over another.
    */
   const [quotes, setQuotes] = useState<Record<string, string[]>>({})
+
+  /** What is written and not sent, by chat and by scenario run - see drafts.ts. */
+  const [drafts] = useState(() => loadDrafts(Date.now()))
 
   /**
    * The side questions of each conversation, by chat - `/btw`, with the panel's rules (see feed/side).
@@ -1843,13 +1847,14 @@ export const App = () => {
     delete links.current[agentId]
 
     void forgetAgent(agentId)
+    forgetDrafts(drafts, agentId)
     setAgents((current) => current.filter((one) => one.agentId !== agentId))
     setInventories((current) => {
       const rest = { ...current }
       delete rest[agentId]
       return rest
     })
-  }, [agents])
+  }, [agents, drafts])
 
   /**
    * Open a past conversation, in a tab of its own.
@@ -2612,6 +2617,8 @@ export const App = () => {
             tell={
               (inventories[at.agentId]?.caps ?? []).includes(CAP_TELL)
                 ? {
+                    drafts,
+                    draftKey: `${projectId(at.agentId, at.projectKey)}:run:${at.runId}`,
                     facts: facts[projectId(at.agentId, at.projectKey)] ?? emptyFacts(),
                     photos: (inventories[at.agentId]?.caps ?? []).includes(CAP_PARTS) ? ROOMY : NARROW,
                     connected: states[at.agentId] === 'connected',
@@ -2933,6 +2940,7 @@ export const App = () => {
             feed={feed.state}
             cards={cards}
             chat={chatKey(screen.agentId, screen.projectKey, screen.sessionId)}
+            drafts={drafts}
             title={entry?.title ?? NEW_SESSION_TITLE}
             project={entry?.projectName ?? ''}
             siblings={siblings}

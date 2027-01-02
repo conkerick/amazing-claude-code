@@ -590,9 +590,9 @@ internal object RemoteFeed {
 
     /**
      * The branch and its pull request, the subscription's usage windows, the slash commands with their
-     * descriptions, the project's file list - what the composer on the phone is drawn from - the two
-     * machine-wide facts the phone obeys without being able to set them (the language, the colour mode
-     * and the hand-added models), and the
+     * descriptions, the project's file list - what the composer on the phone is drawn from - the
+     * machine-wide facts the phone obeys without being able to set them (the language, the colour mode,
+     * the key that sends a message and the hand-added models), and the
      * answers of the three screens a phone may now drive: the MCP servers, the plugins and the Claude
      * accounts (see RemoteCommands, where the decision to open them is argued).
      *
@@ -619,6 +619,7 @@ internal object RemoteFeed {
         FILES,
         LOCALE,
         CALM_COLORS,
+        SEND_KEY,
         CUSTOM_MODELS,
         MCP_SERVERS,
         "mcpActionResult",
@@ -674,6 +675,12 @@ internal object RemoteFeed {
      * nothing about the machine it came from.
      */
     private const val CALM_COLORS = "calmColors"
+
+    /**
+     * Which key sends a message, for a client open on a computer. One word, and nothing about the machine.
+     * Not among the overview facts: only the field reads it, and a field is always inside a watched project.
+     */
+    private const val SEND_KEY = "sendKey"
 
     /**
      * The models added by hand at the desk (see CustomModels.tsx), so the sheet on the phone offers the

@@ -17,6 +17,7 @@ import { itemLabel, stageSize, stepPlace, type StepPlace } from '../../scenarios
 import { outcomeText } from '../scenarios'
 import { Back } from './Back'
 import { Composer, type OutgoingPrompt } from './Composer'
+import type { Drafts } from '../drafts'
 import type { ProjectFacts } from '../facts'
 import type { PhotoRoad } from '../images'
 import type { PhoneDictation } from '../useDictation'
@@ -43,7 +44,15 @@ interface ScenarioRunProps {
    * the relay and may be newer than the plugin behind it, which would refuse the message as one it has never
    * heard of.
    */
-  tell: { facts: ProjectFacts; photos: PhotoRoad; connected: boolean; voice: PhoneDictation; dictates?: boolean } | null
+  tell: {
+    drafts: Drafts
+    draftKey: string
+    facts: ProjectFacts
+    photos: PhotoRoad
+    connected: boolean
+    voice: PhoneDictation
+    dictates?: boolean
+  } | null
   /** Words for the main thread of the run while it goes, photos included - see `scenarioTell`. */
   onTell: (prompt: OutgoingPrompt) => void
   onBack: () => void
@@ -367,6 +376,9 @@ export const ScenarioRun = ({
             </span>
           ) : null}
           <Composer
+            key={tell.draftKey}
+            drafts={tell.drafts}
+            draftKey={tell.draftKey}
             facts={tell.facts}
             photos={tell.photos}
             context={NO_CONTEXT}
