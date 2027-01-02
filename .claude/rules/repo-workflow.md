@@ -250,48 +250,46 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abierto ahora: PR 50 (`fix/history-conversation-id`), desde el 2027-01-01. El PR 51 se integró ese mismo día, y los tres anteriores
-(PR 44, 45 y 49), el 2026-12-31.
+Abierto ahora: ninguno. El PR 50 se integró el 2027-01-01, igual que el PR 51; y los tres anteriores (PR 44, 45 y 49), el 2026-12-31.
 
 Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| 1 | `fix/history-conversation-id` | **PR 50 abierto** (2027-01-01). El id corto distingue conversaciones con el mismo título en el historial, las pestañas cerradas y la búsqueda, y toda fecha y hora sale en el idioma del panel |
+| 1 | `fix/relay-rate-recovery` | Validada, **borrador del PR listo**; falta la prueba en vivo de lo último: pasarse del límite del relay ya no apaga el acceso remoto, el IDE limita su ritmo, y un atasco de red no corta la línea |
 | 2 | `fix/command-behind-text` | Validada, en espera del PR: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
-| 3 | `fix/relay-rate-recovery` | Validada, en espera del PR: límite del relay, ritmo de envío del IDE y relay (código de cierre, límite por tipo) |
-| 4 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
-| 5 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
-| 6 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
-| 7 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
-| 8 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
-| 9 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
-| 10 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
-| 11 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
-| 12 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
-| 13 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
-| 14 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
-| 15 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
-| 16 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
-| 17 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
-| 18 | `feat/turn-spend` | Validada y probada en vivo, en espera del PR: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
-| 19 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
-| 20 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
-| 21 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
-| 22 | `feat/timeline-whole-conversation` | Validada y probada en vivo, en espera del PR: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados, y al pasar el mouse abre una lista numerada con búsqueda |
-| 23 | `fix/interrupted-tool-note` | Sin empezar: al reabrir una conversación, la marca del CLI «[Request interrupted by user for tool use]» sale como un mensaje de la persona |
-| 24 | `fix/scenario-title` | Sin empezar: al continuar un escenario con un mensaje normal, el título de la conversación se pide con las instrucciones del plugin delante |
-| 25 | `fix/command-image-placeholder` | Sin empezar: el «[Image #1]» de un comando enviado con imagen llega a la petición de título y a la búsqueda |
-| 26 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
-| 27 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
-| 28 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
-| 29 | `fix/remote-desktop-composer` | Validada, en espera del PR: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, el punto de las pestañas salía siempre gris, y lo escrito se perdía o pasaba a otra conversación al cambiar |
-| 30 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
-| 31 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
-| 32 | `fix/command-title-purpose` | Plan listo y medido, sin empezar (pospuesta por el usuario el 2026-12-30): el título de una conversación que empieza con un comando no dice qué trabajo es («Fase actual…» en vez de «Revisión de la fase…») |
-| 33 | `feat/subagent-window` | Validada y probada en vivo, en espera del PR (**falta confirmar en el iPhone** que su chip se abre con un toque): un subagente se ve como una conversación mientras trabaja y después de acabar, con su informe en la tarjeta, y los mensajes que se le envían salen en su sitio |
-| 34 | `fix/empty-tab-resume` | Sin empezar: una pestaña vacía cuyo proceso ya arrancó y se durmió, se reinició o se cayó pide continuar una conversación que no existe |
-| 35 | `fix/orphan-after-ide-kill` | Sin empezar: si el IDE se cierra a la fuerza a mitad de un turno, el agente sigue trabajando sin panel y desde el plugin no se puede parar |
+| 3 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
+| 4 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
+| 5 | `fix/mobile-restore-active-tasks` | Sin empezar: subagentes, workflows y comandos en segundo plano que el teléfono no muestra ni puede parar |
+| 6 | `fix/mobile-restore-turn-phases` | Sin empezar: compactación y reintento en curso que el teléfono muestra como «pensando» |
+| 7 | `fix/mobile-restore-carry-on-wait` | Sin empezar: la espera para continuar tras el límite y su «No continuar» desaparecen del teléfono |
+| 8 | `fix/mobile-restore-session-settings` | Sin empezar: modo de permisos, estado real de Fast Mode y orden del mensaje del modelo en la restauración |
+| 9 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
+| 10 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
+| 11 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
+| 12 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
+| 13 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
+| 14 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
+| 15 | `fix/plan-command-with-image` | Sin empezar: un comando con imagen escrito con un plan pendiente sale a la vez en la conversación y en la cola |
+| 16 | `feat/command-after-quote` | Propuesta por evaluar, sin empezar: que un comando escrito detrás de una cita dentro del campo también se ejecute |
+| 17 | `feat/turn-spend` | Validada y probada en vivo, en espera del PR: tokens de entrada, de salida y coste junto a «Trabajó 17m 18s», con un interruptor apagado por defecto |
+| 18 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
+| 19 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
+| 20 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
+| 21 | `feat/timeline-whole-conversation` | Validada y probada en vivo, en espera del PR: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados, y al pasar el mouse abre una lista numerada con búsqueda |
+| 22 | `fix/interrupted-tool-note` | Sin empezar: al reabrir una conversación, la marca del CLI «[Request interrupted by user for tool use]» sale como un mensaje de la persona |
+| 23 | `fix/scenario-title` | Sin empezar: al continuar un escenario con un mensaje normal, el título de la conversación se pide con las instrucciones del plugin delante |
+| 24 | `fix/command-image-placeholder` | Sin empezar: el «[Image #1]» de un comando enviado con imagen llega a la petición de título y a la búsqueda |
+| 25 | `fix/waited-time-with-agents` | Sin empezar: si el turno acaba con una tarjeta sin responder y subagentes en marcha, la espera anterior cuenta como tiempo trabajado |
+| 26 | `feat/mcp-toggle-edit` | Plan de desactivar aprobado (2026-12-26), sin empezar: desactivar, activar y editar un servidor MCP desde el panel y el teléfono |
+| 27 | `fix/mcp-refresh-wakes-tab` | Sin empezar: volver a consultar los MCP tras autenticar o reconectar puede levantar el proceso de una pestaña ya cerrada o dormida |
+| 28 | `fix/remote-desktop-composer` | Validada, en espera del PR: en el navegador de un PC no se podían pegar imágenes ni enviar con Ctrl+Enter, el punto de las pestañas salía siempre gris, y lo escrito se perdía o pasaba a otra conversación al cambiar |
+| 29 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
+| 30 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
+| 31 | `fix/command-title-purpose` | Plan listo y medido, sin empezar (pospuesta por el usuario el 2026-12-30): el título de una conversación que empieza con un comando no dice qué trabajo es («Fase actual…» en vez de «Revisión de la fase…») |
+| 32 | `feat/subagent-window` | Validada y probada en vivo, en espera del PR (**falta confirmar en el iPhone** que su chip se abre con un toque): un subagente se ve como una conversación mientras trabaja y después de acabar, con su informe en la tarjeta, y los mensajes que se le envían salen en su sitio |
+| 33 | `fix/empty-tab-resume` | Sin empezar: una pestaña vacía cuyo proceso ya arrancó y se durmió, se reinició o se cayó pide continuar una conversación que no existe |
+| 34 | `fix/orphan-after-ide-kill` | Sin empezar: si el IDE se cierra a la fuerza a mitad de un turno, el agente sigue trabajando sin panel y desde el plugin no se puede parar |
 
 ### Contexto para retomar
 
@@ -299,12 +297,19 @@ Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos 
 de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
 
-**`fix/relay-rate-recovery`** — validada: probada en vivo (relay en la Pi y zip `0.13.73-fork.e2405e0`) y aprobada
-por el usuario (2026-12-16); en espera del PR.
-- Se llamaba `fix/relay-rate-limit`: rehecha el 2026-12-23 desde el original 0.13.79 con los mismos cambios y sus dos
-  commits (`04b3268`, `e6e13f8`), porque los anteriores, ya subidos (`ced1511`), llevaban `Co-Authored-By`. Suite
-  completa: 1910 tests de Kotlin (0 fallos en Linux, los 34 conocidos en Windows) y 46 del relay (0 en Linux, el del
-  enlace simbólico en Windows).
+**`fix/relay-rate-recovery`** — validada y subida (`dc7f2a08`, 2027-01-01), al día con el original (PR 50 incluido). Borrador del PR en
+`build/pr-relay-rate-recovery.md` (local, sin versionar). **Falta la prueba en vivo de lo añadido ese día.**
+- Probada en vivo antes (relay en la Pi y zip `0.13.73-fork.e2405e0`) y aprobada por el usuario (2026-12-16). Se llamaba `fix/relay-rate-limit`.
+- Añadido el 2027-01-01, tras la revisión de Neon y del experto:
+  - la respuesta a un teléfono que reconecta sale antes que lo que conserva una cola desbordada (`RemoteOutbox.takeOne`);
+  - con claves nuevas se tira lo que quedaba en cola con las anteriores (`RemoteAgent.receive`): con el ritmo limitado salía antes que lo nuevo;
+  - el relay cuenta con un crédito que se recarga siempre (`relay/src/routing/rate.ts`), y un atasco de red ya no corta la línea. Necesita
+    desplegar el relay.
+- Fuera, por recomendación del experto: que el plugin conozca el límite de un relay configurado por debajo de 4800. Sería publicarlo en `/v1/info` y
+  leerlo antes de conectar, con el valor por defecto si falla. Descartado que el plugin baje su ritmo tras un corte: un simple atasco lo dejaría
+  a media velocidad toda la sesión.
+- Suite de la rama: 2089 tests de Kotlin, 0 fallos en Linux y en Windows; 51 del relay y 2036 del webview. Con lo pendiente
+  (`0.13.82-fork.6eee7fb7`): 2116 de Kotlin, 0 fallos en Linux y en Windows; 51 del relay y 2187 del webview. Sin choques (2027-01-01).
 
 **`fix/feedback-report-fields`** — el informe de depuración lee mal dos mensajes del IDE.
 - `FeedbackReport.panelShape` (`feedback/FeedbackReport.kt`) espera `echo` y `payload.text("status")`, pero el
@@ -369,24 +374,6 @@ código.
 - Enfoque del experto: no reinsertarlo solo (puede duplicarse si el CLI leyó una parte, entra en bucle con el `idle`
   y repite trabajo que la persona acaba de parar), sino guardarlo como «envío no confirmado» que se recupera a mano,
   con sus imágenes y su contexto. Toca `ClaudeSession.write`, que cambió con el PR 38.
-
-**`fix/history-conversation-id`** — validada (`31483330`), al día con el original: probada en vivo y aprobada por el usuario. PR 50 abierto el 2027-01-01.
-- Visto en el mismo incidente: la conversación estaba en el historial, pero con el mismo título que otras 6 del día.
-- Hecho: los 8 primeros caracteres del id (`feed/shortId.ts`) en el historial del panel y del teléfono, en «Recently closed» y en las
-  cabeceras de la búsqueda. Al borrar, el título se lee completo y el id va debajo (pedido por el usuario). `describeWhen` usa el idioma
-  del panel y añade el año cuando no es el actual; la búsqueda ya no dice «1970» si la conversación no guardó la hora. Sin «ayer».
-- Notas en `history.md`, `search.md`, `i18n.md` y `scenarios.md`. De Kotlin solo cambia `RunMove.inEnglish`. Necesita desplegar el relay para el teléfono.
-- Revisada por Neon y aprobada por el experto. Medido en un Chrome sin ventana desde 300 px: el id no se corta en seis idiomas. En 687
-  conversaciones reales no se repite ningún prefijo de 8.
-- También (pedido por el usuario): las horas que seguían en el idioma del navegador (límites, chats del teléfono, escenarios,
-  estadísticas de uso). Solo cambia el idioma, no el formato: el inglés conserva «11:20 PM» (un paso a 24 horas se deshizo).
-- También: un escenario que espera un límite dice el día en que sigue, si no es hoy (`clockOnDay`).
-- Fuera: el diálogo de confirmar no anuncia a un lector de pantalla qué se borra (`aria-describedby`, afecta a todos sus usos). Ya
-  pasaba en el original.
-- Sin choques con las demás ramas ni con el PR 33 (2027-01-01). Con todo lo pendiente (`0.13.82-fork.aa060b42`): 2125 tests del webview.
-- Probada en vivo con `0.13.82-fork.aa060b42` y el relay de `fork/test` (2027-01-01), confirmada por el usuario, en el IDE y en el teléfono.
-  Los dos últimos commits (`15e0fdc9`, `31483330`) son posteriores. Sin probar en vivo: los avisos de límite, la espera de un escenario, macOS y un IDE en Linux.
-- Borrador del PR en `build/pr-history-conversation-id.md`, con sus capturas `build/pr-history-*.png` (locales, sin versionar).
 
 **`fix/model-menu-unavailable`** — el menú de modelos deja elegir uno que no está disponible.
 - `modelOptions` (`webview/src/catalog.ts:94`) le pone `tag` a un modelo con `disabled`, pero no `disabled`, que es
@@ -479,8 +466,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`4cf87be0`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary 4cf87be0 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
+  `fork/test` (`6eee7fb7`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 6eee7fb7 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
   git apply --index` (solo esos dos: los demás de la carpeta llevan conflictos y no se aplicarían), y anotar aquí el merge nuevo. Al traer el original a
   esta rama, la corrección va en ese mismo merge, y entonces deja de hacer falta en `fork/test`.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
@@ -705,7 +692,7 @@ revisión. Ya pasa en el original.
   probar: macOS y un IDE en Linux.
 - De esa prueba: en el iPhone el chip de un agente pedía dos toques (pasaba en el original). El primero se gastaba en mostrar la cruz, que
   aparece con `:hover`. Arreglado en `c6cd30b9`, solo estilos, y comprobado en Chrome con toque simulado. **Falta confirmarlo en el iPhone**, con el
-  relay de `fork/test` (`4cf87be0`); no hace falta otro ZIP.
+  relay de `fork/test` (`6eee7fb7`).
 - No es nuestro: al enviar un mensaje a un agente que trabaja, el CLI 2.1.358 descarta las llamadas que aún no empezaron («This call has not run,
   because a message for you came first»). Las que ya corren terminan. El plugin no interviene.
 - Borrador del PR en `build/pr-subagent-window.md`, con sus capturas `build/pr-subagent-*.png` (locales, sin versionar).
@@ -743,9 +730,8 @@ git merge --no-edit fix/relay-rate-recovery   # una rama por merge: un octopus n
 git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/remote-desktop-composer
 git merge --no-edit feat/timeline-whole-conversation
-git merge --no-edit fix/history-conversation-id
 git merge --no-edit feat/subagent-window
-git merge --no-commit feat/turn-spend   # choca con las dos ramas anteriores a la del historial y lleva una corrección a mano: ver sus «Riesgo»
+git merge --no-commit feat/turn-spend   # choca con las tres ramas anteriores y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
 ```
