@@ -537,9 +537,10 @@ mensaje desde que se abre la conversación, hueco si aún no está cargado, y un
 - Suite: 2055 tests de Kotlin, 0 fallos en Linux y en Windows; 2063 del webview. Comparados 999 mensajes de 260
   conversaciones reales: el mismo texto antes y después de cargar, salvo citas y salidas de `!`. Con todo lo pendiente
   (`0.13.82-fork.53ea9563`): 2188 del webview; el Kotlin es el mismo de `6eee7fb7`, no se repitió.
-- Probada en vivo con `0.13.79-fork.timeline-list3` (2026-12-24), compilada antes del commit y con el mismo código que `5e7473ea`. **Falta en vivo**
-  lo añadido el 2027-01-01 (`0.13.82-fork.53ea9563`), comprobado con tests y en Chrome. En el
-  harness: `?shot=reopened-conversation&cp=0` y `?shot=long-conversation&cp=0`. Sin probar: macOS y un lector de pantalla.
+- Probada en vivo con `0.13.82-fork.53ea9563` (2027-01-01), confirmada por el usuario: los puntos huecos, elegir un mensaje lejano, cancelar con un
+  paso hacia arriba, la búsqueda con Escape y el retroceso desde el teléfono con la lista abierta. Solo con tests: los nombres coreanos y el recuento
+  tras `/clear`. En el harness: `?shot=reopened-conversation&cp=0` y `?shot=long-conversation&cp=0`. Sin probar: macOS, un IDE en Linux y un lector
+  de pantalla.
 - **Riesgo**: choca con `feat/turn-spend` en los `import` de `feed/panelState.ts`; se conservan las dos líneas, y `rerere` lo recuerda.
 
 **`fix/interrupted-tool-note`** — la marca de una herramienta interrumpida se dibuja como mensaje de la persona al reabrir.
