@@ -73,7 +73,7 @@ internal object TranscriptText {
         // `custom` signature stays: those words did come from a model.
         if (answered && message.string("model")?.startsWith("<") == true) return null
 
-        val raw = textOf(message["content"]) ?: return null
+        val raw = textOf(message["content"], spoken) ?: return null
         val text = (if (spoken) personWords(raw) else answerWords(raw))?.trim()?.take(MAX_TEXT_CHARS) ?: return null
         if (text.isEmpty()) return null
 
@@ -86,15 +86,20 @@ internal object TranscriptText {
      * The text of a message's content, whichever shape the transcript keeps it in: a bare string for a
      * person's plain message, an array of blocks for everything else. Only the text blocks count - a
      * tool call, a thought, an image and a tool's result are not words anybody said.
+     *
+     * A person's built-in command sent with something ahead of it (see PromptDelivery.part) is the command alone: its
+     * wrapping is a block of its own there, and run together with the rest it would be kept as raw tags.
      */
-    private fun textOf(content: Any?): String? = when (content) {
+    private fun textOf(content: Any?, spoken: Boolean): String? = when (content) {
         is JsonPrimitive -> content.contentOrNull.takeIf { content.isString }
-        is JsonArray ->
-            content
+        is JsonArray -> {
+            val texts = content
                 .mapNotNull { block -> (block as? JsonObject)?.takeIf { it.string("type") == "text" }?.string("text") }
                 .filter { it.isNotBlank() }
-                .joinToString("\n")
-                .takeIf { it.isNotEmpty() }
+
+            texts.firstOrNull { spoken && ClaudeHistory.isCommandWrapping(it) }
+                ?: texts.joinToString("\n").takeIf { it.isNotEmpty() }
+        }
         else -> null
     }
 
@@ -109,7 +114,7 @@ internal object TranscriptText {
     internal fun personWords(raw: String): String? {
         val text = raw.trim()
 
-        if (text.startsWith("<command-name>") || text.startsWith("<command-message>")) {
+        if (ClaudeHistory.isCommandWrapping(text)) {
             return ClaudeHistory.commandTitle(text).takeIf { it.isNotEmpty() }
         }
         if (text.startsWith("<local-command-") || text.startsWith("<task-notification>")) return null

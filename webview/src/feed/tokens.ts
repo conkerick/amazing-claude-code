@@ -156,7 +156,12 @@ export const trimTrailingSpace = (tokens: UserToken[]): UserToken[] => {
   return trimmed
 }
 
-/** The whole message: the quotes on separate lines above, and the field itself below. */
+/**
+ * The whole message: the quotes on separate lines above, and the field itself below.
+ *
+ * The IDE takes these very lines off again to find a command under them (see PromptDelivery.part): their
+ * shape is changed on both sides or on neither.
+ */
 export const composePrompt = (
   { tokens, quotes }: { tokens: UserToken[]; quotes: { text: string }[] },
   imageOffset: number,

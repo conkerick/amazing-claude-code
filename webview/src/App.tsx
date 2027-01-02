@@ -132,7 +132,7 @@ import { initialPanels, reducePanels, type Panels, type PanelsAction, type Timed
 import { deferFollowUpForCompact } from './feed/compact'
 import { editDeclines } from './feed/suggestion'
 import { FAST_MARK, FAST_MODE, fastAsked, fastModeShown, fastModeSub, modelHasFastMode, type FastModeShown } from './feed/fastMode'
-import { waitsForTheTurn } from './feed/delivery'
+import { isCommand, waitsForTheTurn } from './feed/delivery'
 import { PASTE_COLLAPSE_DEFAULT, PASTE_COLLAPSE_NEVER, pasteCollapseLines, referenceChip } from './feed/reference'
 import { normalizeSendKey, sendKeyOptions, sendKeySummary, type SendKey } from './sendKey'
 import { DESIGN_SIZE, TEXT_SIZE_FOLLOW, normalizeTextSize, type TextSize } from './textSize'
@@ -5582,6 +5582,9 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
 
     const written = isOverride ? overrideText : composePrompt(draft, imageBaseCount)
     if (!written) return
+    // What stands in the field alone: the quotes and the output of "!" commands travel ahead of a command
+    // without making it any less of one (see PromptDelivery.part, which takes it out from behind them).
+    const said = isOverride ? overrideText : tokensText(typed)
 
     // The first message of this tab's run - we put a human-readable guess in place of "new session" or
     // "fork N" at once, without waiting for the LLM's answer (see sessionTitle): that comes next and
@@ -5616,7 +5619,7 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
     // card must not claim otherwise.
     const withEditor =
       !isOverride &&
-      !written.trimStart().startsWith('/') &&
+      !isCommand(said) &&
       editorContext !== null &&
       editorGoes(shareEditor, editorOnce[active], editorContext)
     // The menu's "this one" was about this message, and this message is on its way.
@@ -5726,7 +5729,7 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
      * put in the queue there would wait for an end that only an answer can bring - the one message that
      * would have released it, gone.
      */
-    if (waitsForTheTurn(text, running)) {
+    if (waitsForTheTurn(said, running)) {
       intoTheQueue()
       return
     }

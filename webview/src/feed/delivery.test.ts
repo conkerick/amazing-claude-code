@@ -17,8 +17,8 @@ describe('waitsForTheTurn', () => {
     expect(waitsForTheTurn('/compact', false)).toBe(false)
   })
 
-  // The output of a "!" command travels ahead of the message, and a command with that in front of it is
-  // no longer the first word of anything - which is exactly how the shell reads it too.
+  // Something the person wrote before the slash makes it no command. What the panel itself puts ahead - the
+  // output of a "!" command, a quote - never gets here: the field alone is asked about (see submit in App).
   it('does not see a command behind text that came before it', () => {
     expect(waitsForTheTurn('$ git status\non main\n\n/compact', true)).toBe(false)
   })

@@ -49,6 +49,46 @@ internal object PromptDelivery {
      */
     fun isCommand(text: String): Boolean = text.trimStart().startsWith("/")
 
+    /** A message as it goes to the CLI: the text, and what the panel put [ahead] of it when it is a command. */
+    data class Parted(val ahead: String?, val text: String)
+
+    /**
+     * A command taken out from behind what the panel put ahead of it: the output of the "!" commands run
+     * since the last message, and the quotes the message was written under (see shellText and composePrompt
+     * in the webview, which puts each of [quotes] on a line of its own).
+     *
+     * Glued to the front, they leave the command no first word of anything: the CLI expands one only when
+     * its text is the last block of the message and starts with the slash (measured on 2.1.357). As a block
+     * of their own before it they reach the agent, and the command is carried out.
+     *
+     * Only what the panel added. Something the person wrote before the slash themselves makes it no command,
+     * here as in the field (see commandChip in the webview) - such a message comes back as it was, and so does
+     * one that is not a command at all.
+     */
+    fun part(text: String, quotes: List<String>): Parted {
+        val shell = SHELL_AHEAD.find(text)?.value.orEmpty()
+        val written = text.removePrefix(shell).removePrefix(quotes.joinToString("") { "> $it\n" })
+        if (!written.startsWith("/")) return Parted(ahead = null, text = text)
+
+        return Parted(ahead = text.removeSuffix(written).trim().ifEmpty { null }, text = written)
+    }
+
+    /**
+     * The first message into a tab continuing a scenario's main thread, with [frame] ahead of it (see
+     * ClaudeSessions.releasedRole): glued to an ordinary message, and to a command - in the block before it,
+     * for the reason [part] gives. The text and the context to send.
+     */
+    fun framed(frame: String, text: String, context: String?): Pair<String, String?> =
+        if (isCommand(text)) {
+            text to listOfNotNull(frame, context).joinToString("\n\n")
+        } else {
+            "$frame\n\n$text" to context
+        }
+
+    /** The output of "!" commands at the very start of a message - the same tags further in are the person's own. */
+    private val SHELL_AHEAD =
+        Regex("""^(?:<bash-(input|stdout|stderr|exit-code)>.*?</bash-\1>\n+)+""", RegexOption.DOT_MATCHES_ALL)
+
     /**
      * Whether this message has to wait for the running turn rather than go into it.
      *
@@ -112,7 +152,8 @@ internal object PromptDelivery {
         val text: String,
         val sentAt: Long,
         /**
-         * What the editor showed, sent as a block of its own beside the text (see ClaudeSession.userMessage).
+         * What the editor showed, or what stood ahead of a command (see [part]), sent as a block of its own
+         * beside the text (see ClaudeSession.userMessage).
          * A message taken into a running turn is recorded with the two blocks run together into one - see
          * [sameMessage].
          */
@@ -216,13 +257,18 @@ internal object PromptDelivery {
      * and sent a second time once the turn was over, lighting "running" over a finished conversation and
      * giving the agent the same words twice. Caught on a message written over a permission card, which
      * always goes in mid-turn (see SessionPermissions.answeredInChat).
+     *
+     * A command has its block before the text rather than after it, and is looked for the same way round.
      */
     private fun sameMessage(record: String, sent: Sent): Boolean {
         val text = sent.text.trim()
         if (record == text) return true
 
         val context = sent.context?.trim().orEmpty()
-        return context.isNotEmpty() && record.startsWith(text) && record.removePrefix(text).trim() == context
+        if (context.isEmpty()) return false
+        if (isCommand(text)) return record.endsWith(text) && record.removeSuffix(text).trim() == context
+
+        return record.startsWith(text) && record.removePrefix(text).trim() == context
     }
 
     /** One record of a person's message: how it got into the conversation, and what it said. */

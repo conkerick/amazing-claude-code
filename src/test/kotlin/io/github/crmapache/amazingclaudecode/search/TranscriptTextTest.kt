@@ -37,6 +37,18 @@ class TranscriptTextTest {
         assertEquals("Looked at the css.\nDone.", message.text)
     }
 
+    // A built-in command sent with a "!" command's output ahead of it: the wrapping is a block of its own there.
+    @Test
+    fun `a command behind something else is kept as the command it was`() {
+        val line = user("""[{"type":"text","text":"<bash-input>ls</bash-input>"},{"type":"text","text":"<command-name>/compact</command-name>\n<command-args>keep the plan</command-args>"}]""")
+
+        assertEquals("/compact keep the plan", TranscriptText.messageOf("c1", line)?.text)
+
+        // An answer quoting the same tags is an answer, and keeps all of its words.
+        val answer = assistant("""[{"type":"text","text":"Here is the record:"},{"type":"text","text":"<command-name>/compact</command-name>"}]""")
+        assertEquals("Here is the record:\n<command-name>/compact</command-name>", TranscriptText.messageOf("c1", answer)?.text)
+    }
+
     @Test
     fun `a tool result is not a message`() {
         val line = user("""[{"type":"tool_result","tool_use_id":"t","content":"file contents"}]""")
