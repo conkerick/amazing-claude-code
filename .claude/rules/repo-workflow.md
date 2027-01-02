@@ -256,7 +256,7 @@ Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| 1 | `fix/relay-rate-recovery` | Validada, **borrador del PR listo**; falta la prueba en vivo de lo último: pasarse del límite del relay ya no apaga el acceso remoto, el IDE limita su ritmo, y un atasco de red no corta la línea |
+| 1 | `fix/relay-rate-recovery` | Validada y probada en vivo, **borrador del PR listo**, en espera de aprobación para publicarlo: pasarse del límite del relay ya no apaga el acceso remoto, el IDE limita su ritmo, y un atasco de red no corta la línea |
 | 2 | `fix/command-behind-text` | Validada, en espera del PR: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 3 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 4 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
@@ -287,7 +287,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 29 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
 | 30 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
 | 31 | `fix/command-title-purpose` | Plan listo y medido, sin empezar (pospuesta por el usuario el 2026-12-30): el título de una conversación que empieza con un comando no dice qué trabajo es («Fase actual…» en vez de «Revisión de la fase…») |
-| 32 | `feat/subagent-window` | Validada y probada en vivo, en espera del PR (**falta confirmar en el iPhone** que su chip se abre con un toque): un subagente se ve como una conversación mientras trabaja y después de acabar, con su informe en la tarjeta, y los mensajes que se le envían salen en su sitio |
+| 32 | `feat/subagent-window` | Validada y probada en vivo, en espera del PR: un subagente se ve como una conversación mientras trabaja y después de acabar, con su informe en la tarjeta, y los mensajes que se le envían salen en su sitio |
 | 33 | `fix/empty-tab-resume` | Sin empezar: una pestaña vacía cuyo proceso ya arrancó y se durmió, se reinició o se cayó pide continuar una conversación que no existe |
 | 34 | `fix/orphan-after-ide-kill` | Sin empezar: si el IDE se cierra a la fuerza a mitad de un turno, el agente sigue trabajando sin panel y desde el plugin no se puede parar |
 
@@ -298,8 +298,10 @@ de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo r
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
 
 **`fix/relay-rate-recovery`** — validada y subida (`dc7f2a08`, 2027-01-01), al día con el original (PR 50 incluido). Borrador del PR en
-`build/pr-relay-rate-recovery.md` (local, sin versionar). **Falta la prueba en vivo de lo añadido ese día.**
-- Probada en vivo antes (relay en la Pi y zip `0.13.73-fork.e2405e0`) y aprobada por el usuario (2026-12-16). Se llamaba `fix/relay-rate-limit`.
+`build/pr-relay-rate-recovery.md` (local, sin versionar).
+- Probada en vivo con `0.13.82-fork.6eee7fb7` y el relay de `fork/test`, y confirmada por el usuario: cambiar rápido entre tres conversaciones con
+  agentes trabajando, recargar, modo avión, corte de red del PC, historial y revocar. Sin probar en vivo: el atasco exacto que cruzaba el límite
+  (lo cubren los tests), macOS y un IDE en Linux. La primera versión ya se había probado el 2026-12-16. Se llamaba `fix/relay-rate-limit`.
 - Añadido el 2027-01-01, tras la revisión de Neon y del experto:
   - la respuesta a un teléfono que reconecta sale antes que lo que conserva una cola desbordada (`RemoteOutbox.takeOne`);
   - con claves nuevas se tira lo que quedaba en cola con las anteriores (`RemoteAgent.receive`): con el ritmo limitado salía antes que lo nuevo;
@@ -669,7 +671,7 @@ revisión. Ya pasa en el original.
 - Toca la misma función que `fix/command-image-placeholder`: mirar si van juntas. Scripts de medición en `build/title-probe` (locales, sin
   versionar).
 
-**`feat/subagent-window`** — validada y subida (`c6cd30b9`, 2027-01-01), un commit por detrás del original (PR 51, sin choque).
+**`feat/subagent-window`** — validada y subida (`c6cd30b9`, 2027-01-01), dos commits por detrás del original (PR 50 y 51, sin choque).
 - Causas: el informe entregado con `SubagentHandback` se dibujaba como «SubagentHandback…»; el acceso al agente se ocultaba al terminar; y el
   CLI no envía el texto de un agente de primer plano sin `--forward-subagent-text` (el de uno en segundo plano sí). Medido en 2.1.358.
 - Hecho: el informe en la tarjeta, una sola vez, también al reabrir; «Registro completo» abre la conversación del agente desde
@@ -691,8 +693,8 @@ revisión. Ya pasa en el original.
 - Probada en vivo en Windows y en un iPhone con `0.13.82-fork.1eacdcee` y el relay de `fork/test` (2027-01-01), confirmada por el usuario. Sin
   probar: macOS y un IDE en Linux.
 - De esa prueba: en el iPhone el chip de un agente pedía dos toques (pasaba en el original). El primero se gastaba en mostrar la cruz, que
-  aparece con `:hover`. Arreglado en `c6cd30b9`, solo estilos, y comprobado en Chrome con toque simulado. **Falta confirmarlo en el iPhone**, con el
-  relay de `fork/test` (`6eee7fb7`).
+  aparece con `:hover`. Arreglado en `c6cd30b9`, solo estilos, y comprobado en Chrome con toque simulado. Confirmado por el
+  usuario en el iPhone con el relay de `fork/test` (`6eee7fb7`): se abre con un toque.
 - No es nuestro: al enviar un mensaje a un agente que trabaja, el CLI 2.1.358 descarta las llamadas que aún no empezaron («This call has not run,
   because a message for you came first»). Las que ya corren terminan. El plugin no interviene.
 - Borrador del PR en `build/pr-subagent-window.md`, con sus capturas `build/pr-subagent-*.png` (locales, sin versionar).
