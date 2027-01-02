@@ -293,6 +293,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 33 | `fix/command-title-purpose` | Plan listo y medido, sin empezar (pospuesta por el usuario el 2026-12-30): el título de una conversación que empieza con un comando no dice qué trabajo es («Fase actual…» en vez de «Revisión de la fase…») |
 | 34 | `feat/subagent-window` | Subida, **falta la prueba en vivo**: la tarjeta de un subagente terminado muestra su informe y abre su conversación completa, y uno reanudado sigue en su misma tarjeta |
 | 35 | `fix/empty-tab-resume` | Sin empezar: una pestaña vacía cuyo proceso ya arrancó y se durmió, se reinició o se cayó pide continuar una conversación que no existe |
+| 36 | `fix/orphan-after-ide-kill` | Sin empezar: si el IDE se cierra a la fuerza a mitad de un turno, el agente sigue trabajando sin panel y desde el plugin no se puede parar |
 
 ### Contexto para retomar
 
@@ -384,8 +385,8 @@ código.
 - Descartado: fijar el id con `--session-id`, buscar transcripts sin pestaña al arrancar, e `isOpen` en lugar de `tabs.contains`.
 - Revisada dos veces por Neon y aprobada por el experto. Suite de la rama: 2048 tests de Kotlin, 0 fallos en Linux y en Windows; 2003 del
   webview. `PageChannelTest` (del original) falló una vez en Windows con otra suite en paralelo y pasó a solas: es intermitente.
-- Probada en vivo con `0.13.75-fork.134bcda` (2026-12-16): el IDE matado a mitad del primer turno. **Falta en vivo** el guardado sin espera,
-  con `0.13.82-fork.605a1d18`. El mensaje debe ser corto y sin `/`: uno largo pide título, y el título ya guarda la pestaña.
+- Probada en vivo en Windows con `0.13.82-fork.605a1d18` (2027-01-01), confirmada por el usuario: un primer mensaje corto, el IDE matado a mitad
+  del turno, y la pestaña volvió con su conversación, que siguió con el mensaje siguiente. Sin probar en vivo: macOS y un IDE en Linux.
 
 **`fix/history-conversation-id`** — validada (`31483330`), al día con el original: probada en vivo y aprobada por el usuario. PR 50 abierto el 2027-01-01.
 - Visto en el mismo incidente: la conversación estaba en el historial, pero con el mismo título que otras 6 del día.
@@ -724,6 +725,17 @@ revisión. Ya pasa en el original.
 - Cómo reproducirlo: en una pestaña vacía, abrir la pantalla MCP, añadir o quitar un servidor y enviar un mensaje.
 - Enfoque a valorar: no fiarse de un id que la propia sesión recibió sin que entrara ningún mensaje. Mirar el disco para todas tiene un
   riesgo: `transcriptFile` también da null si la búsqueda falla (WSL), y una conversación real empezaría en blanco.
+
+**`fix/orphan-after-ide-kill`** — el proceso del CLI sobrevive a un IDE matado y termina su turno solo.
+- Visto en vivo en Windows el 2027-01-01, al probar el PR 51 (CLI 2.1.358): el IDE murió unos segundos después del envío y el agente siguió
+  usando herramientas algo más de dos minutos, hasta acabar el turno. Después el proceso ya no estaba. Nada del código lo impide en el original.
+- Dos procesos no llegan a escribir el mismo transcript: el registro del CLI lo muestra vivo, y `ConversationHolders` retiene la pestaña hasta
+  que termine (`TerminalDesk.holdElsewhere`). Pero la trata como abierta en una terminal ajena: sin Stop, y lo escrito espera en la cola.
+  Leído en el código, no visto: en esa prueba el plugin estaba desactivado al volver.
+- Falta medir: qué hace el CLI si en ese estado necesita un permiso o una respuesta (podría quedarse esperando y retener la pestaña), y qué
+  pasa en Linux y macOS. En WSL el registro no se consulta: ahí sí podría haber dos procesos sobre el mismo transcript.
+- Enfoque a valorar: reconocer al volver que ese proceso lo lanzó el plugin (guardar su pid y su hora de inicio con la pestaña) y ofrecer
+  pararlo. No matarlo solo: puede estar a mitad de una escritura. Los de otros no se tocan, como ahora.
 
 ## Probar juntas las ramas pendientes
 
