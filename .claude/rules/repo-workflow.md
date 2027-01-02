@@ -250,7 +250,8 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abierto ahora: PR 50 (`fix/history-conversation-id`), desde el 2027-01-01. Los tres anteriores (PR 44, 45 y 49) se integraron el
+Abierto ahora: PR 50 (`fix/history-conversation-id`) y PR 51 (`fix/restore-tab-first-turn`), los dos desde el 2027-01-01. El 51 es una
+excepción a la regla, aprobada por el usuario. Los tres anteriores (PR 44, 45 y 49) se integraron el
 2026-12-31.
 
 Cola (actualizar en el mismo commit en que cambia):
@@ -269,7 +270,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 10 | `fix/mobile-restore-todo-list` | Sin empezar: la lista de tareas desaparece y sus actualizaciones posteriores se descartan |
 | 11 | `fix/feedback-report-fields` | Sin empezar: el informe de depuración no reconoce `promptEcho` ni dice si un `status` es `running` o `idle` |
 | 12 | `fix/queued-message-recovery` | Sin empezar: el mensaje sacado de la cola que no llega al CLI se pierde (ni en la cola ni en el transcript) |
-| 13 | `fix/restore-tab-first-turn` | Validada, en espera del PR: una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
+| 13 | `fix/restore-tab-first-turn` | **PR 51 abierto** (2027-01-01): una conversación nueva cuyo primer turno no terminó (reinicio forzado del equipo) no vuelve como pestaña |
 | 14 | `fix/model-menu-unavailable` | Sin empezar: el menú marca los modelos no disponibles, pero deja elegirlos |
 | 15 | `feat/stop-holds-queue` | Propuesta por evaluar, sin empezar: que Stop deje en espera los mensajes encolados en lugar de enviar el siguiente |
 | 16 | `fix/phone-reconnect-gap` | Sin empezar: al reconectar, o mientras se carga una conversación, el teléfono puede perder mensajes que llegan en ese momento |
@@ -290,6 +291,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 31 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
 | 32 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
 | 33 | `fix/command-title-purpose` | Plan listo y medido, sin empezar (pospuesta por el usuario el 2026-12-30): el título de una conversación que empieza con un comando no dice qué trabajo es («Fase actual…» en vez de «Revisión de la fase…») |
+| 35 | `fix/empty-tab-resume` | Sin empezar: una pestaña vacía cuyo proceso ya arrancó y se durmió, se reinició o se cayó pide continuar una conversación que no existe |
 
 ### Contexto para retomar
 
@@ -368,21 +370,21 @@ código.
   y repite trabajo que la persona acaba de parar), sino guardarlo como «envío no confirmado» que se recupera a mano,
   con sus imágenes y su contexto. Toca `ClaudeSession.write`, que cambió con el PR 38.
 
-**`fix/restore-tab-first-turn`** — validada (`2729b2d`): probada en vivo y aprobada por el usuario; en espera del PR.
-- Causa: la lista de pestañas se guardaba al enviar el primer mensaje, antes de que el CLI diera el id de la
-  conversación nueva, y nada la volvía a guardar hasta el final de ese turno. Un reinicio forzado de Windows a los
-  7 minutos del primer turno (2026-12-15) devolvió la pestaña sin conversación y `TabMemory.restorable` la descartó;
-  el transcript seguía intacto.
-- Hecho: `ClaudeSession.onConversationBorn` avisa al aprender el id de una conversación nueva o de un fork, y el hub
-  guarda las pestañas en ese momento. No avisa una continuación que arranca con otro id; `/clear` limpia la
-  continuación pendiente. Tests en `ClaudeSessionsTest` y `NewConversationRememberedTest`; nota en `restore-tabs.md`.
-  Aprobada por el experto y revisada por Neon.
-- Descartado: persistir solo con el turno en marcha (el id efímero de un proceso despertado sin mensaje ya lo
-  recuperan `lostTranscript` y `bringBackFork`) y el arreglo de la carrera de `TabMemory.flush` (otro tema).
-- Probada con `0.13.75-fork.134bcda` (2026-12-16) con el paso manual de `restore-tabs.md`: `explora` en una
-  pestaña nueva, sin título, y el IDE matado a mitad del primer turno; volvió con su conversación (`Restored 2
-  tabs of 2 remembered`). Una prueba anterior con un mensaje de 501 caracteres no contaba: su título llegó a los
-  3 s y guardó la pestaña por su cuenta. Sin conflictos con las demás ramas (simulado el 2026-12-16).
+**`fix/restore-tab-first-turn`** — PR 51 abierto el 2027-01-01 (`361d98f6`), al día con el original.
+- Causa: la lista de pestañas se guardaba al enviar el primer mensaje, antes de que el CLI diera el id de la conversación nueva, y nada la
+  volvía a guardar hasta el final de ese turno. Un reinicio forzado de Windows a los 7 minutos del primer turno (2026-12-15) devolvió la
+  pestaña sin conversación y `TabMemory.restorable` la descartó; el transcript seguía intacto.
+- Hecho: `ClaudeSession.onConversationBorn` avisa al aprender el id de una conversación nueva o de un fork, y el hub guarda las pestañas. No
+  avisa una continuación que arranca con otro id; `/clear` limpia la continuación pendiente. Nota en `restore-tabs.md`.
+- Ese guardado no espera los 400 ms (`TabMemory.remember(atOnce)`, pedido por el usuario): el transcript está en disco ~0,1 s después del id
+  (medido en 2.1.358). Para eso `flush` toma la lista y la escribe bajo un solo cerrojo, y `replace` pasa a un `move` normal si Windows
+  rechaza el atómico porque otro programa tiene abierto el archivo (3 de 2485 con ESET).
+- Límite: antes de ~0,5 s desde el envío no hay conversación que recuperar y el mensaje se pierde (`fix/queued-message-recovery`).
+- Descartado: fijar el id con `--session-id`, buscar transcripts sin pestaña al arrancar, e `isOpen` en lugar de `tabs.contains`.
+- Revisada dos veces por Neon y aprobada por el experto. Suite de la rama: 2048 tests de Kotlin, 0 fallos en Linux y en Windows; 2003 del
+  webview. `PageChannelTest` (del original) falló una vez en Windows con otra suite en paralelo y pasó a solas: es intermitente.
+- Probada en vivo con `0.13.75-fork.134bcda` (2026-12-16): el IDE matado a mitad del primer turno. **Falta en vivo** el guardado sin espera,
+  con `0.13.82-fork.605a1d18`. El mensaje debe ser corto y sin `/`: uno largo pide título, y el título ya guarda la pestaña.
 
 **`fix/history-conversation-id`** — validada (`31483330`), al día con el original: probada en vivo y aprobada por el usuario. PR 50 abierto el 2027-01-01.
 - Visto en el mismo incidente: la conversación estaba en el historial, pero con el mismo título que otras 6 del día.
@@ -493,8 +495,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`aa060b42`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary aa060b42 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
+  `fork/test` (`605a1d18`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 605a1d18 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
   git apply --index` (solo esos dos: los demás de la carpeta llevan conflictos y no se aplicarían), y anotar aquí el merge nuevo. Al traer el original a
   esta rama, la corrección va en ese mismo merge, y entonces deja de hacer falta en `fork/test`.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
@@ -695,6 +697,14 @@ revisión. Ya pasa en el original.
   - Tests en `SessionTitleTest` (cambian los que comparan la frase exacta) y nota en `tab-names.md`.
 - Toca la misma función que `fix/command-image-placeholder`: mirar si van juntas. Scripts de medición en `build/title-probe` (locales, sin
   versionar).
+
+**`fix/empty-tab-resume`** — una pestaña vacía puede quedarse sin poder arrancar su proceso.
+- Causa: el CLI da un id en cuanto arranca, pero no crea el transcript hasta el primer mensaje. Si ese proceso se duerme, se reinicia (añadir
+  o quitar un MCP) o se cae antes, `ClaudeSession.start` pide `--resume` con ese id. Solo lo comprueban los forks y `moveTo`.
+- Comprobado en 2.1.358: con un id sin transcript, el CLI sale con código 1 y «No conversation found with session ID». Lo demás está leído en el código por el experto, no reproducido. Ya pasa en el original.
+- Cómo reproducirlo: en una pestaña vacía, abrir la pantalla MCP, añadir o quitar un servidor y enviar un mensaje.
+- Enfoque a valorar: no fiarse de un id que la propia sesión recibió sin que entrara ningún mensaje. Mirar el disco para todas tiene un
+  riesgo: `transcriptFile` también da null si la búsqueda falla (WSL), y una conversación real empezaría en blanco.
 
 ## Probar juntas las ramas pendientes
 
