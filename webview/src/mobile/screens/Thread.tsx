@@ -49,6 +49,11 @@ const waitingFor = (t: Dict): Record<'perm' | 'ask' | 'plan', string> => ({
   plan: t.mobile.thread.waitingPlan,
 })
 
+/** One for every render: a fresh one each time the clock ticks would redraw an agent's whole feed. */
+const openAgentLink = (url: string): void => {
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
 interface ThreadProps {
   feed: PanelState
   /** Which plans have been decided and which questions answered - kept by the application, see mobile/App. */
@@ -411,6 +416,8 @@ export const Thread = ({
         {resolvedStream !== 'main' ? (
           <AgentStreamView
             item={activeTask}
+            feed={activeTask ? feed.agentFeeds[activeTask.id] : undefined}
+            onOpenLink={openAgentLink}
             waiting={activeTask ? agentsWaiting(feed.items, cards.answeredAsks).has(activeTask.id) : false}
           />
         ) : loading && feed.items.length === 0 ? (

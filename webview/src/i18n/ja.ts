@@ -1272,6 +1272,8 @@ export const ja: Dict = {
     task: {
       /** The heading over a subagent's errand inside its card in the feed (see TaskCard). */
       errand: '依頼した内容',
+      /** And over the answer it finished with. */
+      answered: '回答の内容',
       /** On a finished subagent's card: everything it did, read off its own transcript (see SubagentWindow). */
       fullLog: '全記録',
       /** In that window, when the transcript is not on this machine. */

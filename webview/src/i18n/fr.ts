@@ -1281,6 +1281,8 @@ export const fr: Dict = {
     task: {
       /** The heading over a subagent's errand inside its card in the feed (see TaskCard). */
       errand: 'CE QUI LUI A ÉTÉ DEMANDÉ',
+      /** And over the answer it finished with. */
+      answered: 'CE QU’IL A RÉPONDU',
       /** On a finished subagent's card: everything it did, read off its own transcript (see SubagentWindow). */
       fullLog: 'Journal complet',
       /** In that window, when the transcript is not on this machine. */

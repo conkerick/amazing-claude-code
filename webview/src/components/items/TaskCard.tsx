@@ -11,6 +11,7 @@ interface TaskCardProps {
   onToggle: () => void
   /** Whether the agent stands on a decision of its own - see agentsWaiting. */
   waiting?: boolean
+  onOpenLink: (url: string) => void
 }
 
 /**
@@ -23,11 +24,11 @@ interface TaskCardProps {
  * model had answered out of thin air, and neither the errand nor the answer was anywhere to be found.
  * That is the complaint this exists for.
  *
- * Opened, it shows the errand in full and then the agent's own log with its report at the end - the same
- * lines the chip's screen shows, drawn by the same component. The whole of what it did is a button away once
+ * Opened, it shows the errand in full and then the agent's own log, a line per step, with its answer under a
+ * heading of its own. The whole of what it did is a button away once
  * it is done (see SubagentWindow) - while it works, its chip is.
  */
-export const TaskCard = ({ item, open, onToggle, waiting = false }: TaskCardProps) => {
+export const TaskCard = ({ item, open, onToggle, waiting = false, onOpenLink }: TaskCardProps) => {
   const t = useT()
   const hasBody = Boolean(item.prompt) || item.log.length > 0 || Boolean(item.workflow)
   // A workflow is a fleet rather than an agent, and its own report is what the card is drawn from: the
@@ -81,7 +82,7 @@ export const TaskCard = ({ item, open, onToggle, waiting = false }: TaskCardProp
 
           {item.log.length > 0 || item.workflow ? (
             <div className={s.taskLog}>
-              <AgentLog item={item} waiting={waiting} />
+              <AgentLog item={item} waiting={waiting} onOpenLink={onOpenLink} />
             </div>
           ) : null}
         </div>

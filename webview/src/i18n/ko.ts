@@ -1270,6 +1270,8 @@ export const ko: Dict = {
     task: {
       /** The heading over a subagent's errand inside its card in the feed (see TaskCard). */
       errand: '맡긴 일',
+      /** And over the answer it finished with. */
+      answered: '답변한 내용',
       /** On a finished subagent's card: everything it did, read off its own transcript (see SubagentWindow). */
       fullLog: '전체 기록',
       /** In that window, when the transcript is not on this machine. */

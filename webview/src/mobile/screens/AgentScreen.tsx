@@ -1,13 +1,21 @@
 import { AgentStreamView } from '../../components/AgentStreamView'
+import type { PanelState } from '../../feed/panelState'
 import type { TaskItem } from '../../feed/types'
 import { Back } from './Back'
 import m from '../mobile.module.css'
 import { useT } from '../../i18n'
 import { EmptyPlate } from './EmptyPlate'
 
+/** One for every render: a fresh one each time the clock ticks would redraw the whole feed. */
+const openLink = (url: string): void => {
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
 interface AgentScreenProps {
   /** Absent when the agent has gone from the feed under this screen - see the note below. */
   task: TaskItem | undefined
+  /** What it has done so far - see PanelState.agentFeeds. */
+  feed: PanelState | undefined
   /** Whether it stands on a decision of its own - see agentsWaiting. */
   waiting: boolean
   onStop: () => void
@@ -25,7 +33,7 @@ interface AgentScreenProps {
  * The stream itself is the panel's own component, for the reason the feed is: an agent's log that reads
  * differently on the two screens is worse than one that is only on one of them.
  */
-export const AgentScreen = ({ task, waiting, onStop, onBack }: AgentScreenProps) => {
+export const AgentScreen = ({ task, feed, waiting, onStop, onBack }: AgentScreenProps) => {
   const t = useT()
 
   return (
@@ -57,7 +65,12 @@ export const AgentScreen = ({ task, waiting, onStop, onBack }: AgentScreenProps)
         {/* The agent is gone from the feed under this screen - the conversation was switched, or its
             journal was reset. Saying so beats a blank screen with a back arrow on it. */}
         {task ? (
-          <AgentStreamView item={task} waiting={waiting} />
+          <AgentStreamView
+            item={task}
+            feed={feed}
+            waiting={waiting}
+            onOpenLink={openLink}
+          />
         ) : (
           <EmptyPlate title={t.mobile.tasks.agentGone} inset />
         )}

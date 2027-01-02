@@ -99,6 +99,8 @@ interface FeedProps {
    * there is none at all (see streamStatus in App.tsx).
    */
   statusStalled: boolean
+  /** The feed's own stream stands on a permission that is not among [items] - a subagent's feed (see AgentStreamView). */
+  awaitingPermission?: boolean
   cards: CardState
   onPlanDecision: (itemId: string, decision: 'approve' | 'keepPlanning') => void
   /** An error has been read and removed by hand - by its number in the feed. */
@@ -272,6 +274,7 @@ export const Feed = ({
   paused = false,
   streamStatus,
   statusStalled,
+  awaitingPermission: awaitingElsewhere = false,
   cards,
   onPlanDecision,
   onDismissError,
@@ -407,15 +410,15 @@ export const Feed = ({
    * main stream's cards (see askerOf).
    */
   const lastPendingId = useMemo(() => {
-    const awaitingPermission = items.some(
-      (item) => item.kind === 'perm' && item.decision === null && askerOf(item, items) === undefined,
-    )
+    const awaitingPermission =
+      awaitingElsewhere ||
+      items.some((item) => item.kind === 'perm' && item.decision === null && askerOf(item, items) === undefined)
     if (!awaitingPermission) return undefined
 
     return items
       .flatMap<ToolItem>((item) => (item.kind === 'toolGroup' ? item.tools.filter((tool) => tool.pending) : []))
       .at(-1)?.id
-  }, [items])
+  }, [items, awaitingElsewhere])
   /** The agent cards standing on a permission of theirs - their card says so instead of pulsing on. */
   const waitingAgents = useMemo(() => agentsWaiting(items, cards.answeredAsks), [items, cards.answeredAsks])
   /** Until the user scrolls up themselves, the feed sticks to the bottom. */
@@ -1254,6 +1257,7 @@ const ItemView = memo(({
           open={cards.isOpen(item.id)}
           onToggle={() => cards.toggle(item.id)}
           waiting={waiting}
+          onOpenLink={onOpenLink}
         />
       )
 

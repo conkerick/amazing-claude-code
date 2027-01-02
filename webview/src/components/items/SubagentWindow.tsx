@@ -76,7 +76,7 @@ export const SubagentWindow = ({
           ) : null}
           {loaded ? (
             <div className={s.taskLog}>
-              <AgentLog item={item} />
+              <AgentLog item={item} onOpenLink={onOpenLink} />
             </div>
           ) : null}
         </div>

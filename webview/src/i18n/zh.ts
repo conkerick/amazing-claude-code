@@ -1270,6 +1270,8 @@ export const zh: Dict = {
     task: {
       /** The heading over a subagent's errand inside its card in the feed (see TaskCard). */
       errand: '交给它的任务',
+      /** And over the answer it finished with. */
+      answered: '它的回答',
       /** On a finished subagent's card: everything it did, read off its own transcript (see SubagentWindow). */
       fullLog: '完整记录',
       /** In that window, when the transcript is not on this machine. */

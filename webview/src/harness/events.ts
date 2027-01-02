@@ -1,4 +1,4 @@
-import type { AgentEvent, ShellMessage, ToolUseResult } from '../protocol'
+import type { AgentEvent, ContentBlock, ShellMessage, ToolUseResult } from '../protocol'
 import type { Checkpoint, Scenario, ScenarioStep } from './types'
 
 export const SESSION = 'main'
@@ -184,6 +184,14 @@ export const subagentText = (parentId: string, text: string): ScenarioStep =>
   agent({
     type: 'assistant',
     message: { content: [{ type: 'text', text }] },
+    parent_tool_use_id: parentId,
+  })
+
+/** Any other step of a subagent: a thought, a call, and what the call returned. */
+export const subagentStep = (parentId: string, block: ContentBlock): ScenarioStep =>
+  agent({
+    type: block.type === 'tool_result' ? 'user' : 'assistant',
+    message: { content: [block] },
     parent_tool_use_id: parentId,
   })
 

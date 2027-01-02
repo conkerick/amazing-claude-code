@@ -7344,7 +7344,9 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
           ) : (
             <AgentStreamView
               item={activeTask}
+              feed={activeTask ? panel.agentFeeds[activeTask.id] : undefined}
               waiting={activeTask ? agentsWaiting(panel.items, cards.answeredAsks).has(activeTask.id) : false}
+              onOpenLink={openLink}
             />
           )}
 

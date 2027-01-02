@@ -1711,6 +1711,19 @@
   gap: 8px;
 }
 
+/* A heading in the log opens another part of the talk - what the agent was asked next, what it answered. */
+.taskLog .taskPromptLabel {
+  margin-top: 8px;
+}
+
+/* The agent's words as the feed shows an answer, without the frame: the card is the frame. */
+.taskSpoken {
+  font-size: var(--acc-fs-body, 13px);
+  line-height: var(--acc-leading, 1.62);
+  color: var(--acc-fg-body);
+  overflow-wrap: anywhere;
+}
+
 .detailOk {
   color: var(--acc-ok-light);
 }
@@ -1856,7 +1869,23 @@
   gap: 8px;
 }
 
-/* What the agent said is one line of its log however many paragraphs it runs to (see spokenLines). */
+/* An agent's own feed, which scrolls itself, with why the agent did not finish under it. */
+.agentScreen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.agentEnding {
+  flex: none;
+  max-height: 30%;
+  overflow-y: auto;
+  padding: 10px 14px;
+  border-top: 1px solid var(--acc-line);
+}
+
 .agentViewLine {
   white-space: pre-wrap;
   word-break: break-word;

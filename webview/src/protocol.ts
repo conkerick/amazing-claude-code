@@ -3574,6 +3574,8 @@ export interface AgentSystemEvent {
   task_id?: string
   tool_use_id?: string
   description?: string
+  /** What an agent was launched to do, in full (`task_started`) - the one word of it when a skill raised it. */
+  prompt?: string
   subagent_type?: string
   task_type?: string
   usage?: { total_tokens?: number; tool_uses?: number; duration_ms?: number }

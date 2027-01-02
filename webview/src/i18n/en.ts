@@ -1651,6 +1651,8 @@ export const en = {
     task: {
       /** The heading over a subagent's errand inside its card in the feed (see TaskCard). */
       errand: 'WHAT IT WAS ASKED',
+      /** And over the answer it finished with. */
+      answered: 'WHAT IT ANSWERED',
       /** On a finished subagent's card: everything it did, read off its own transcript (see SubagentWindow). */
       fullLog: 'Full log',
       /** In that window, when the transcript is not on this machine. */

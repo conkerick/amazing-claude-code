@@ -132,7 +132,8 @@ parallel-tabs. Снимки проекта при совпавших начал�
 - `stintElapsed`, `stintOver`, `workGoesOn`, `pendingAgents`, подпись под ответом в `case 'result'` - turn-lifecycle
 - контекст из реплея в `case 'result'`, `historyPage`, `windowModel`, `resumed`, `SERVICE_BLOCK`,
   `addReplayedPrompt` - history
-- `taskPrompt`, ветка `Workflow`, `applyTaskProgress`, `ASYNC_AGENT_LAUNCHED` - subagents
+- ветка `Workflow`, `applyTaskProgress`, `ASYNC_AGENT_LAUNCHED`, `agentFeeds`, `applyAgentStep`, `noteAgentMessages`,
+  `settleAgentFeeds` - subagents
 - `modelContextWindow`, `case 'context'`, `learnWindows`/`learnedWindow` (окно из `modelUsage` результата) - fork-tabs
 - `noteStreamModel`, `ownSwap`/`ownSwapDue`, `stuckPick`, `noteFastReport`, `case 'fastModeApplied'` - models
 - `revivedAsk`, `addReplayedAnswers`, отметка `answered` у вопроса в `applyToolResults` - permissions
