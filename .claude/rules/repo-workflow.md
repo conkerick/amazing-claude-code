@@ -291,6 +291,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 31 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
 | 32 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
 | 33 | `fix/command-title-purpose` | Plan listo y medido, sin empezar (pospuesta por el usuario el 2026-12-30): el título de una conversación que empieza con un comando no dice qué trabajo es («Fase actual…» en vez de «Revisión de la fase…») |
+| 34 | `feat/subagent-window` | Subida, **falta la prueba en vivo**: la tarjeta de un subagente terminado muestra su informe y abre su conversación completa, y uno reanudado sigue en su misma tarjeta |
 | 35 | `fix/empty-tab-resume` | Sin empezar: una pestaña vacía cuyo proceso ya arrancó y se durmió, se reinició o se cayó pide continuar una conversación que no existe |
 
 ### Contexto para retomar
@@ -698,6 +699,24 @@ revisión. Ya pasa en el original.
 - Toca la misma función que `fix/command-image-placeholder`: mirar si van juntas. Scripts de medición en `build/title-probe` (locales, sin
   versionar).
 
+**`feat/subagent-window`** — implementada y subida (`d1aace05`, 2027-01-01), al día con el original; falta la prueba en vivo.
+- Causas: el informe entregado con `SubagentHandback` se dibujaba como «SubagentHandback…»; el acceso al agente se ocultaba al terminar; y el
+  CLI no envía el texto de un agente de primer plano sin `--forward-subagent-text` (el de uno en segundo plano sí). Medido en 2.1.358.
+- Hecho: el informe en la tarjeta, una sola vez, también al reabrir; «Registro completo» abre la conversación del agente desde
+  `subagents/agent-<id>.jsonl` con el `Feed` normal, por páginas (`SubagentLog.kt`, `SubagentWindow.tsx`); el flag, si el CLI lo conoce; y un
+  agente reanudado con `SendMessage` ya no crea una segunda tarjeta con JSON (pasaba en el original). Nota en `subagents.md`.
+- Fuera: la ventana en el teléfono, por decisión del usuario (`subagentLog` está en `RemoteCommands.DENIED`). El informe y el texto en vivo sí
+  le llegan, desplegando el relay.
+- Límites aceptados: un agente en segundo plano que acaba a mitad de un turno (9 de 43 reales) no tiene informe en la tarjeta al reabrir, en la
+  ventana sí: el transcript lo guarda como `attachment`, que el historial no lee. Y con la ventana abierta, Escape la cierra antes que la lista
+  de `/`.
+- Revisada por Neon y aprobada por el experto; después se añadió lo de `SendMessage`, que solo revisó el experto. Suite: 2045 tests de Kotlin,
+  0 fallos en Linux y en Windows; 2026 del webview. Con lo pendiente: 2108 de Kotlin en Linux y 2160 del webview, 0 fallos. Un Chrome sin
+  ventana comprobó el botón, la ventana, las páginas, Escape y `/clear`.
+- Falta para el PR: la prueba en vivo y las capturas de antes y de ahora (harness: «A subagent call», los dos últimos checkpoints).
+- **Riesgo**: choca con `feat/turn-spend` en `ClaudeSession.kt` y `App.tsx`; se conservan las dos partes (`promptSuggestions = suggestions` y
+  `subagentText`; los dos `Provider`), y `rerere` lo recuerda.
+
 **`fix/empty-tab-resume`** — una pestaña vacía puede quedarse sin poder arrancar su proceso.
 - Causa: el CLI da un id en cuanto arranca, pero no crea el transcript hasta el primer mensaje. Si ese proceso se duerme, se reinicia (añadir
   o quitar un MCP) o se cae antes, `ClaudeSession.start` pide `--resume` con ese id. Solo lo comprueban los forks y `moveTo`.
@@ -719,6 +738,7 @@ git merge --no-edit fix/command-behind-text
 git merge --no-edit fix/remote-desktop-composer
 git merge --no-edit feat/timeline-whole-conversation
 git merge --no-edit fix/history-conversation-id
+git merge --no-edit feat/subagent-window
 git merge --no-commit feat/turn-spend   # choca con las dos ramas anteriores a la del historial y lleva una corrección a mano: ver sus «Riesgo»
 ./scripts/fork-release.sh           # versión <versión>-fork.<commit>
 git push --force-with-lease origin fork/test   # con el permiso habitual
