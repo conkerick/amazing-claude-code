@@ -250,13 +250,14 @@ excepciones, siempre con la aprobación explícita del usuario para ese PR concr
 - Si una rama de la cola toca lo mismo que el PR abierto, se resuelve al publicarla, sobre lo que el mantenedor
   haya integrado (gana su versión, como en «Traer los cambios»).
 
-Abierto ahora: ninguno. El PR 50 se integró el 2027-01-01, igual que el PR 51; y los tres anteriores (PR 44, 45 y 49), el 2026-12-31.
+Abiertos ahora, los dos desde el 2027-01-01: PR 52 (`fix/relay-rate-recovery`) y PR 53 (`feat/timeline-whole-conversation`), este como
+excepción aprobada por el usuario. Los PR 50 y 51 se integraron ese mismo día; y los tres anteriores (PR 44, 45 y 49), el 2026-12-31.
 
 Cola (actualizar en el mismo commit en que cambia):
 
 | Orden | Rama | Estado |
 |---|---|---|
-| 1 | `fix/relay-rate-recovery` | Validada y probada en vivo, **borrador del PR listo**, en espera de aprobación para publicarlo: pasarse del límite del relay ya no apaga el acceso remoto, el IDE limita su ritmo, y un atasco de red no corta la línea |
+| 1 | `fix/relay-rate-recovery` | **PR 52 abierto** (2027-01-01): pasarse del límite del relay ya no apaga el acceso remoto, el IDE limita su ritmo, y un atasco de red no corta la línea |
 | 2 | `fix/command-behind-text` | Validada, en espera del PR: un comando con una cita, con la salida de `!` o al continuar un escenario llega como texto |
 | 3 | `fix/phone-paused-time` | Sin empezar: el teléfono no descuenta del tiempo trabajado las esperas por permisos, preguntas o planes |
 | 4 | `fix/mobile-restore-pending-decisions` | Sin empezar: permisos, preguntas y planes pendientes que no aparecen en el teléfono si su entrada quedó fuera de la cola |
@@ -276,7 +277,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 18 | `fix/rewind-terminal-held` | Sin empezar: al retroceder con la conversación abierta en la terminal, el panel dice que no se pudo iniciar Claude Code, en vez de pedir que se vuelva al chat |
 | 19 | `fix/probe-leftovers-junction` | Sin empezar: en Windows, la limpieza de restos de los sondeos entra en las *junctions* y borra el contenido de la carpeta enlazada |
 | 20 | `fix/snapshots-git-timeout` | Sin empezar: al agotarse el plazo, `WorkTreeSnapshots` mata solo el proceso directo de git, y lo que este haya lanzado puede alargar la espera |
-| 21 | `feat/timeline-whole-conversation` | Validada y probada en vivo, en espera del PR: la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados, y al pasar el mouse abre una lista numerada con búsqueda |
+| 21 | `feat/timeline-whole-conversation` | **PR 53 abierto** (2027-01-01): la línea de tiempo muestra desde el principio todos los mensajes, también los que no están cargados, y al pasar el mouse abre una lista numerada con búsqueda |
 | 22 | `fix/interrupted-tool-note` | Sin empezar: al reabrir una conversación, la marca del CLI «[Request interrupted by user for tool use]» sale como un mensaje de la persona |
 | 23 | `fix/scenario-title` | Sin empezar: al continuar un escenario con un mensaje normal, el título de la conversación se pide con las instrucciones del plugin delante |
 | 24 | `fix/command-image-placeholder` | Sin empezar: el «[Image #1]» de un comando enviado con imagen llega a la petición de título y a la búsqueda |
@@ -297,7 +298,7 @@ Una entrada por rama de la cola, breve: qué falla, qué se sabe, qué archivos 
 de `upstream/main` al anotarlas y pueden moverse. Al avanzar se simplifica (lo resuelto se tacha o se quita);
 cuando la rama se integra o se descarta, su entrada se borra: el historial queda en git.
 
-**`fix/relay-rate-recovery`** — validada y subida (`dc7f2a08`, 2027-01-01), al día con el original (PR 50 incluido). Borrador del PR en
+**`fix/relay-rate-recovery`** — validada y subida (`dc7f2a08`, 2027-01-01), al día con el original (PR 50 incluido). PR 52 abierto el 2027-01-01. Borrador en
 `build/pr-relay-rate-recovery.md` (local, sin versionar).
 - Probada en vivo con `0.13.82-fork.6eee7fb7` y el relay de `fork/test`, y confirmada por el usuario: cambiar rápido entre tres conversaciones con
   agentes trabajando, recargar, modo avión, corte de red del PC, historial y revocar. Sin probar en vivo: el atasco exacto que cruzaba el límite
@@ -468,8 +469,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`6eee7fb7`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary 6eee7fb7 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
+  `fork/test` (`53ea9563`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 53ea9563 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
   git apply --index` (solo esos dos: los demás de la carpeta llevan conflictos y no se aplicarían), y anotar aquí el merge nuevo. Al traer el original a
   esta rama, la corrección va en ese mismo merge, y entonces deja de hacer falta en `fork/test`.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
@@ -510,8 +511,9 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
 - Enfoque a valorar: terminar también los descendientes (`ProcessHandle.descendants`), recogidos antes de matar al padre.
 - Independiente de las demás ramas.
 
-**`feat/timeline-whole-conversation`** — validada (`6265f877`) y al día con el original (`45e8ec34`, 2026-12-30): un punto por mensaje desde que se abre la conversación, hueco si aún
-no está cargado, y una lista numerada con búsqueda en lugar del resumen. Probada en vivo y aprobada por el usuario.
+**`feat/timeline-whole-conversation`** — PR 53 abierto el 2027-01-01 (`ed0ec38c`), al día con el original y sin choques con él ni con el PR 52: un punto por
+mensaje desde que se abre la conversación, hueco si aún no está cargado, y una lista numerada con búsqueda en lugar del resumen. Borrador en
+`build/pr-timeline-whole-conversation.md` (local, sin versionar).
 - Causa: al reabrir solo se carga el final (60 mensajes o 512 mil caracteres) y los puntos salían solo de lo cargado. En 566
   conversaciones reales, 412 no caben y en 229 se veía un mensaje o ninguno (simulación aproximada del corte).
 - Hecho en los puntos: el IDE manda con `replayFinished` el uuid, un extracto y el número de cada mensaje que queda arriba
@@ -522,20 +524,22 @@ no está cargado, y una lista numerada con búsqueda en lugar del resumen. Proba
   escrito a la búsqueda del panel. Notas en `timeline.md`, `history.md` y `panel-ui.md`.
 - Cada punto responde al mouse en los 24 px centrales de la franja de 40: antes, salirse 1 px de una tarjeta ya caía en un punto y
   abría la lista (pasaba en el original). Con la lista abierta responde toda la franja, para poder llegar a ella.
-- Dos cambios sobre decisiones del autor de la línea de tiempo (PR 36) que hay que explicar en el PR: el clic en un punto hueco es una
-  excepción a «un gesto, una página», y la rueda sobre la lista la desplaza en vez de recorrer la conversación.
-- Va todo en un commit y un PR por decisión del usuario. Si el mantenedor no quiere la lista, se puede separar: los puntos solos eran
+- Cambia decisiones del autor de la línea de tiempo (PR 36), explicadas en el PR: el clic en un punto hueco es una excepción a «un gesto, una
+  página», y la rueda sobre la lista la desplaza en vez de recorrer la conversación.
+- Va todo en un PR por decisión del usuario. Si el mantenedor no quiere la lista, se puede separar: los puntos solos eran
   el commit `b8173c4e`, que ya no está en ninguna rama.
-- Revisada dos veces por Neon y aprobada por el experto. Descartado: quitar la lista del mensaje que va al teléfono, que la ignora
+- Añadido el 2027-01-01, tras la revisión de Neon y del experto: la franja se queda alrededor del mensaje buscado mientras llega, un paso hacia
+  arriba cancela la búsqueda, la lista se cierra si un retroceso desde el teléfono la deja sin mensajes, `/clear` olvida también el recuento, y se
+  encuentran los nombres de archivo coreanos de macOS. Aceptado: si ya había una carga en marcha, el salto puede esperar hasta 3 páginas cortas más.
+- Revisada tres veces por Neon y aprobada por el experto. Descartado: quitar la lista del mensaje que va al teléfono, que la ignora
   (1-8 KB); no leer los mensajes cuando no se usan (35 ms de 5148 al abrir 150 conversaciones); y el patrón combobox completo para
   lectores de pantalla, que el panel no usa en ningún buscador.
-- Suite: 2017 tests de Kotlin, 0 fallos en Linux y en Windows; 2011 del webview. Comparados 999 mensajes de 260
-  conversaciones reales: el mismo texto antes y después de cargar. Con todo lo pendiente: 1990 de Kotlin, 0 fallos en Linux y en
-  Windows, y 2058 del webview.
-- Probada en vivo con `0.13.79-fork.timeline-list3` (2026-12-24), compilada antes del commit y con el mismo código que `5e7473ea`. En el
+- Suite: 2055 tests de Kotlin, 0 fallos en Linux y en Windows; 2063 del webview. Comparados 999 mensajes de 260
+  conversaciones reales: el mismo texto antes y después de cargar, salvo citas y salidas de `!`. Con todo lo pendiente
+  (`0.13.82-fork.53ea9563`): 2188 del webview; el Kotlin es el mismo de `6eee7fb7`, no se repitió.
+- Probada en vivo con `0.13.79-fork.timeline-list3` (2026-12-24), compilada antes del commit y con el mismo código que `5e7473ea`. **Falta en vivo**
+  lo añadido el 2027-01-01 (`0.13.82-fork.53ea9563`), comprobado con tests y en Chrome. En el
   harness: `?shot=reopened-conversation&cp=0` y `?shot=long-conversation&cp=0`. Sin probar: macOS y un lector de pantalla.
-- **El PR lleva capturas de antes y de ahora, con el contenido en inglés** (pedido por el usuario): los mismos escenarios del harness,
-  que ya están en inglés, con el código de `upstream/main` y con el de la rama, y el resumen o la lista abiertos.
 - **Riesgo**: choca con `feat/turn-spend` en los `import` de `feed/panelState.ts`; se conservan las dos líneas, y `rerere` lo recuerda.
 
 **`fix/interrupted-tool-note`** — la marca de una herramienta interrumpida se dibuja como mensaje de la persona al reabrir.
