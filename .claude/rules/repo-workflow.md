@@ -289,7 +289,7 @@ Cola (actualizar en el mismo commit en que cambia):
 | 30 | `fix/revoke-during-resume` | Sin empezar, **prioridad alta (seguridad)**: un dispositivo revocado justo mientras reconecta puede quedarse dentro hasta reiniciar el IDE |
 | 31 | `fix/remote-state-threads` | Sin empezar: la lista de dispositivos se lee y se cambia desde varios hilos sin protección, y un choque corta la línea con el relay |
 | 32 | `fix/command-title-purpose` | Plan listo y medido, sin empezar (pospuesta por el usuario el 2026-12-30): el título de una conversación que empieza con un comando no dice qué trabajo es («Fase actual…» en vez de «Revisión de la fase…») |
-| 33 | `feat/subagent-window` | Subida, **falta la prueba en vivo** de la segunda parte: un subagente se ve como una conversación mientras trabaja y después de acabar, con su informe en la tarjeta, y los mensajes que se le envían salen en su sitio |
+| 33 | `feat/subagent-window` | Validada y probada en vivo, en espera del PR (**falta confirmar en el iPhone** que su chip se abre con un toque): un subagente se ve como una conversación mientras trabaja y después de acabar, con su informe en la tarjeta, y los mensajes que se le envían salen en su sitio |
 | 34 | `fix/empty-tab-resume` | Sin empezar: una pestaña vacía cuyo proceso ya arrancó y se durmió, se reinició o se cayó pide continuar una conversación que no existe |
 | 35 | `fix/orphan-after-ide-kill` | Sin empezar: si el IDE se cierra a la fuerza a mitad de un turno, el agente sigue trabajando sin panel y desde el plugin no se puede parar |
 
@@ -479,8 +479,8 @@ con un interruptor en Ajustes → Apariencia, apagado por defecto. El teléfono 
   (`mobile/feed.ts`) atrasa `stintStartedAt` y la fila final junta la duración de todo el trabajo con los tokens del
   último turno. Se corrige en su último `return`: `{ ...running, stintStartedAt: floor, stintSpendTotals: 'lost' }`, con el
   test «says what was spent only when the work began with the turn it holds». Está solo en el último merge de
-  `fork/test` (`1eacdcee`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
-  cerrar el merge: `git show --remerge-diff --format= --binary 1eacdcee -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
+  `fork/test` (`4cf87be0`): ni git ni `rerere` avisan si falta. Al rehacer `fork/test`, con los conflictos ya resueltos y antes de
+  cerrar el merge: `git show --remerge-diff --format= --binary 4cf87be0 -- webview/src/mobile/feed.ts webview/src/mobile/feed.test.ts |
   git apply --index` (solo esos dos: los demás de la carpeta llevan conflictos y no se aplicarían), y anotar aquí el merge nuevo. Al traer el original a
   esta rama, la corrección va en ese mismo merge, y entonces deja de hacer falta en `fork/test`.
 - **Para la descripción del PR**: el mantenedor llama «ruido» a los tokens y el precio bajo cada turno (`resultOutcome`), y en el
@@ -682,7 +682,7 @@ revisión. Ya pasa en el original.
 - Toca la misma función que `fix/command-image-placeholder`: mirar si van juntas. Scripts de medición en `build/title-probe` (locales, sin
   versionar).
 
-**`feat/subagent-window`** — implementada y subida (`1a589fec`, 2027-01-01), un commit por detrás del original (PR 51, sin choque).
+**`feat/subagent-window`** — validada y subida (`c6cd30b9`, 2027-01-01), un commit por detrás del original (PR 51, sin choque).
 - Causas: el informe entregado con `SubagentHandback` se dibujaba como «SubagentHandback…»; el acceso al agente se ocultaba al terminar; y el
   CLI no envía el texto de un agente de primer plano sin `--forward-subagent-text` (el de uno en segundo plano sí). Medido en 2.1.358.
 - Hecho: el informe en la tarjeta, una sola vez, también al reabrir; «Registro completo» abre la conversación del agente desde
@@ -701,8 +701,13 @@ revisión. Ya pasa en el original.
 - Revisadas las dos partes por Neon y aprobadas por el experto. Suite de la rama: 2045 tests de Kotlin, 0 fallos en Linux y en Windows (la
   segunda parte no toca Kotlin); 2053 del webview. Con lo pendiente (`0.13.82-fork.1eacdcee`): 2110 de Kotlin, 0 fallos en Linux y en Windows,
   y 2187 del webview. Un Chrome sin ventana comprobó la pantalla en vivo, la tarjeta, la ventana, un fallo, un permiso y el panel estrecho.
-- Probada en vivo la primera parte con `0.13.82-fork.605a1d18` (2027-01-01), confirmada por el usuario. **Falta en vivo** la segunda, con
-  `0.13.82-fork.1eacdcee` y el relay de `fork/test`. Sin probar: el teléfono y macOS.
+- Probada en vivo en Windows y en un iPhone con `0.13.82-fork.1eacdcee` y el relay de `fork/test` (2027-01-01), confirmada por el usuario. Sin
+  probar: macOS y un IDE en Linux.
+- De esa prueba: en el iPhone el chip de un agente pedía dos toques (pasaba en el original). El primero se gastaba en mostrar la cruz, que
+  aparece con `:hover`. Arreglado en `c6cd30b9`, solo estilos, y comprobado en Chrome con toque simulado. **Falta confirmarlo en el iPhone**, con el
+  relay de `fork/test` (`4cf87be0`); no hace falta otro ZIP.
+- No es nuestro: al enviar un mensaje a un agente que trabaja, el CLI 2.1.358 descarta las llamadas que aún no empezaron («This call has not run,
+  because a message for you came first»). Las que ya corren terminan. El plugin no interviene.
 - Borrador del PR en `build/pr-subagent-window.md`, con sus capturas `build/pr-subagent-*.png` (locales, sin versionar).
 - **Riesgo**: choca con `feat/turn-spend` en `ClaudeSession.kt`, `App.tsx`, `feed/build.ts` y `harness/events.ts`; se conservan las dos partes
   (`promptSuggestions = suggestions` y `subagentText`; los dos `Provider`; `agentFeeds` y `COUNT_LOST`; los dos `import`), y `rerere` lo
