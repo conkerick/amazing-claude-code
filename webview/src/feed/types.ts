@@ -163,6 +163,12 @@ export interface DetailLine {
    * the opposite case and keeps `text` as it came.
    */
   note?: DetailNote
+  /**
+   * Whose words these are, in a subagent's log: its own, what it was told once at work (see noteAsked), or the
+   * answer it finished with - the one that stands under a heading of its own (see settledLog). Absent on a step
+   * and on a thought.
+   */
+  voice?: 'said' | 'asked' | 'answer'
 }
 
 /** What the panel itself has to say on a line of a card - see DetailLine.note. */
@@ -356,7 +362,7 @@ export interface TaskItem {
   meta: string
   /**
    * What the agent was actually asked, in full - the `prompt` of the Task call, cut to a readable length
-   * (see TASK_PROMPT_CHARS in build.ts).
+   * (see TASK_PROMPT_CHARS in tasks.ts).
    *
    * `meta` beside it is one line: the model's own description of the errand, which is what the chip and
    * the card's head can hold. The whole errand is the thing one opens the card for - without it a
@@ -372,6 +378,17 @@ export interface TaskItem {
   pending: boolean
   /** Empty while the task runs; after it ends, exactly how it ended. */
   outcome?: TaskOutcome
+  /**
+   * The agent's last word is its report, and the log already ends with it - so whatever announces the end
+   * afterwards adds nothing (see noteSubagent). Taken back by the next tool call: what was said before one
+   * is a remark on the way rather than the answer.
+   */
+  reported?: boolean
+  /**
+   * How the card stood before each message given to the agent after its launch, by the SendMessage call it came by:
+   * a rewind past that call puts it back (see withoutLaterMessages in build.ts).
+   */
+  told?: (Pick<TaskItem, 'log' | 'outcome' | 'duration'> & { call: string })[]
   /**
    * The subagent was launched in the background: the turn that called it ends without waiting for it,
    * and the result arrives later as a separate notification. Such a card survives even an interrupted

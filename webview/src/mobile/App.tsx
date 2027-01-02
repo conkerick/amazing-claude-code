@@ -2867,6 +2867,7 @@ export const App = () => {
           <ClockContext.Provider value={clockOf(screen.agentId).now}>
             <AgentScreen
               task={task}
+              feed={task ? feed.state.agentFeeds[task.id] : undefined}
               waiting={task ? agentsWaiting(feed.state.items, cards.answeredAsks).has(task.id) : false}
               onStop={() => {
                 if (!task?.taskId) return

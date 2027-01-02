@@ -1,4 +1,5 @@
 import type { TaskItem } from '../../feed/types'
+import { useOpenSubagent } from '../../hooks/useOpenAgent'
 import { useT } from '../../i18n'
 import { AgentLog } from '../AgentStreamView'
 import s from '../feed.module.css'
@@ -10,6 +11,7 @@ interface TaskCardProps {
   onToggle: () => void
   /** Whether the agent stands on a decision of its own - see agentsWaiting. */
   waiting?: boolean
+  onOpenLink: (url: string) => void
 }
 
 /**
@@ -22,10 +24,11 @@ interface TaskCardProps {
  * model had answered out of thin air, and neither the errand nor the answer was anywhere to be found.
  * That is the complaint this exists for.
  *
- * Opened, it shows the errand in full and then the agent's own log with its report at the end - the same
- * lines the chip's screen shows, drawn by the same component.
+ * Opened, it shows the errand in full and then the agent's own log, a line per step, with its answer under a
+ * heading of its own. The whole of what it did is a button away once
+ * it is done (see SubagentWindow) - while it works, its chip is.
  */
-export const TaskCard = ({ item, open, onToggle, waiting = false }: TaskCardProps) => {
+export const TaskCard = ({ item, open, onToggle, waiting = false, onOpenLink }: TaskCardProps) => {
   const t = useT()
   const hasBody = Boolean(item.prompt) || item.log.length > 0 || Boolean(item.workflow)
   // A workflow is a fleet rather than an agent, and its own report is what the card is drawn from: the
@@ -33,29 +36,38 @@ export const TaskCard = ({ item, open, onToggle, waiting = false }: TaskCardProp
   // for as well as the report, because the report only arrives with the first progress event - until then
   // the card would call a workflow an agent.
   const chip = item.workflow || item.target === 'workflow' ? 'WORKFLOW' : 'AGENT'
+  const openSubagent = useOpenSubagent()
+  const recorded = chip === 'AGENT' && !item.pending && item.taskId !== undefined
 
   return (
     <div className={s.tool}>
-      <button type="button" className={s.toolHead} onClick={onToggle} disabled={!hasBody}>
-        {hasBody ? <Caret open={open} /> : null}
-        <span className={`${s.toolChip} ${s.chipAgent}`}>{chip}</span>
-        <span className={`${s.toolTarget} ${item.outcome === 'failed' ? s.toolError : ''}`}>
-          {item.target}
-        </span>
-        {/* The errand stays on the head while the agent works, unlike a tool call, whose meta is the
-            outcome and has nothing to say until there is one. What the agent was sent to do is the
-            answer to "what is this chip busy with" - replacing it with the word "running" cost the one
-            thing worth reading in a row of several agents. That it runs is said by the ticking duration
-            beside it (see .toolDur.running). */}
-        <span className={s.toolMeta}>{item.meta}</span>
-        <div className={s.spacer} />
-        {/* Standing on a permission, it is not working: the pulse goes and the words say so, as on a tool
-            call waiting for one. */}
-        <span className={`${s.toolDur} ${waiting ? s.waiting : item.pending ? s.running : ''}`}>
-          {item.pending ? item.duration || t.feed.tool.running : item.duration}
-          {waiting ? ` ${t.feed.tool.waitingForYou}` : null}
-        </span>
-      </button>
+      <div className={s.taskLine}>
+        <button type="button" className={s.toolHead} onClick={onToggle} disabled={!hasBody}>
+          {hasBody ? <Caret open={open} /> : null}
+          <span className={`${s.toolChip} ${s.chipAgent}`}>{chip}</span>
+          <span className={`${s.toolTarget} ${item.outcome === 'failed' ? s.toolError : ''}`}>
+            {item.target}
+          </span>
+          {/* The errand stays on the head while the agent works, unlike a tool call, whose meta is the
+              outcome and has nothing to say until there is one. What the agent was sent to do is the
+              answer to "what is this chip busy with" - replacing it with the word "running" cost the one
+              thing worth reading in a row of several agents. That it runs is said by the ticking duration
+              beside it (see .toolDur.running). */}
+          <span className={s.toolMeta}>{item.meta}</span>
+          <div className={s.spacer} />
+          {/* Standing on a permission, it is not working: the pulse goes and the words say so, as on a tool
+              call waiting for one. */}
+          <span className={`${s.toolDur} ${waiting ? s.waiting : item.pending ? s.running : ''}`}>
+            {item.pending ? item.duration || t.feed.tool.running : item.duration}
+            {waiting ? ` ${t.feed.tool.waitingForYou}` : null}
+          </span>
+        </button>
+        {recorded && openSubagent ? (
+          <button type="button" className={s.taskOpen} onClick={() => openSubagent(item)}>
+            {t.feed.task.fullLog}
+          </button>
+        ) : null}
+      </div>
 
       {open && hasBody ? (
         <div className={s.toolBody}>
@@ -70,7 +82,7 @@ export const TaskCard = ({ item, open, onToggle, waiting = false }: TaskCardProp
 
           {item.log.length > 0 || item.workflow ? (
             <div className={s.taskLog}>
-              <AgentLog item={item} waiting={waiting} />
+              <AgentLog item={item} waiting={waiting} onOpenLink={onOpenLink} />
             </div>
           ) : null}
         </div>

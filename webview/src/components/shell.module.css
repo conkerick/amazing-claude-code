@@ -902,8 +902,10 @@
   white-space: nowrap;
 }
 
-.stream:hover {
-  border-color: var(--acc-line-hover);
+@media (hover: hover) {
+  .stream:hover {
+    border-color: var(--acc-line-hover);
+  }
 }
 
 /* A label rather than a button: a background command has no stream of its own, and a highlight under the
@@ -990,14 +992,34 @@
   height: 8px;
 }
 
-.stream:hover .streamStop,
 .streamStop:focus-visible {
   opacity: 1;
 }
 
-.streamStop:hover {
-  background: var(--acc-line-strong);
-  color: var(--acc-bad);
+@media (hover: hover) {
+  .stream:hover .streamStop {
+    opacity: 1;
+  }
+
+  .streamStop:hover {
+    background: var(--acc-line-strong);
+    color: var(--acc-bad);
+  }
+}
+
+/* Under a finger it belongs to the chip that is open, and to a background command's, which has nothing else to
+   press. Revealed by a touch on any other, it took that touch for itself - an iPhone spends the first tap on what
+   a hover shows - and unseen it still answered one. */
+@media (hover: none) {
+  .streamStop {
+    pointer-events: none;
+  }
+
+  .streamActive .streamStop,
+  .streamStatic .streamStop {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 /* --- The question before the irreversible ---------------------------------- */

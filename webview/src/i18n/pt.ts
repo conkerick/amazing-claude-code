@@ -1282,6 +1282,12 @@ export const pt: Dict = {
     task: {
       /** The heading over a subagent's errand inside its card in the feed (see TaskCard). */
       errand: 'O QUE FOI PEDIDO',
+      /** And over the answer it finished with. */
+      answered: 'O QUE RESPONDEU',
+      /** On a finished subagent's card: everything it did, read off its own transcript (see SubagentWindow). */
+      fullLog: 'Registro completo',
+      /** In that window, when the transcript is not on this machine. */
+      missing: 'O registro próprio dele não está nesta máquina - isto é o que a conversa guardou.',
       closed: {
         replay: 'Como isto terminou não está na conversa salva.',
         exited: 'A sessão acabou antes de isto retornar.',

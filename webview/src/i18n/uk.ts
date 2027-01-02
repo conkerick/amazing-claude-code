@@ -1433,6 +1433,12 @@ export const uk: Dict = {
     task: {
       /** The heading over a subagent's errand inside its card in the feed (see TaskCard). */
       errand: 'ЩО ЙОМУ ДОРУЧИЛИ',
+      /** And over the answer it finished with. */
+      answered: 'ЩО ВІН ВІДПОВІВ',
+      /** On a finished subagent's card: everything it did, read off its own transcript (see SubagentWindow). */
+      fullLog: 'Увесь запис',
+      /** In that window, when the transcript is not on this machine. */
+      missing: 'Його власного запису на цій машині немає - тут те, що зберегла розмова.',
       closed: {
         replay: 'Чим це скінчилося, у збереженій розмові не записано.',
         exited: 'Сесія скінчилася раніше, ніж прийшла відповідь.',

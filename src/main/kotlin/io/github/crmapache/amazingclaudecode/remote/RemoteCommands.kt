@@ -341,6 +341,9 @@ internal object RemoteCommands {
          * needs to walk through it, not a refusal on principle.
          */
         "agentTranscript",
+        // A subagent's whole transcript, for the window its card opens at the desk (see SubagentLog). Shut for
+        // the same reason: the phone's card has no way into that window yet.
+        "subagentLog",
         "bash",
         /**
          * Deleting a past conversation from the history (see ProjectCatalog.deleteConversation). It goes to

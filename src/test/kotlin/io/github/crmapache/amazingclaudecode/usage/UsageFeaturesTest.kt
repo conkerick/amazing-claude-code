@@ -50,12 +50,19 @@ class UsageFeaturesTest {
         }
     }
 
+    // The window asks for the rest of a long conversation with the same message it was opened by.
+    @Test
+    fun `reading further up a subagent's window is not opening it again`() {
+        assertEquals("subagent_window", UsageFeatures.ofMessage("subagentLog", buildJsonObject {}))
+        assertNull(UsageFeatures.ofMessage("subagentLog", buildJsonObject { put("before", "line-1") }))
+    }
+
     @Test
     fun `every feature a message can name is one the book accepts`() {
         val types = listOf(
             "newSession", "nameSession", "reorderTabs", "queuePrompt", "takeQueued", "reorderQueue", "stop",
             "stopTask", "bash", "improvePrompt", "setModel", "setEffort", "setMode", "planDecision", "askAnswer",
-            "agentTranscript", "openFile", "revertChanges", "clipboardWrite", "pick", "savePastedFile", "resumeSession", "search",
+            "agentTranscript", "subagentLog", "openFile", "revertChanges", "clipboardWrite", "pick", "savePastedFile", "resumeSession", "search",
             "searchAi", "voiceStart", "startPairing", "scenarioRun", "scenarioSave", "scenarioDraft",
             "scenarioSchedule", "scenarioQueue", "scenarioAnswer", "saveImage", "mcpAdd", "pluginInstall",
             "accountAdd", "accountUse", "designLogin", "setTheme", "setTextSize", "setLanguage",

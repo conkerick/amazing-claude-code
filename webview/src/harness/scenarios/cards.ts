@@ -6,6 +6,9 @@ import {
   scenario,
   shell,
   SESSION,
+  SUBAGENT_REPORT,
+  subagentHandback,
+  subagentStep,
   subagentText,
   textReply,
   toolResult,
@@ -1202,16 +1205,54 @@ export const scenariosCards: Scenario[] = [
       wait(1200),
     ]),
     checkpoint('The subagent: looking at config and server', [
-      subagentText('c10-task', 'Looking at src/config and src/server...'),
+      subagentStep('c10-task', { type: 'thinking', thinking: 'The config helper should read most of them.' }),
+      subagentText('c10-task', 'Looking at **`src/config`** and **`src/server`**:\n\n1. what the helper reads\n2. what goes around it'),
+      subagentStep('c10-task', { type: 'tool_use', id: 'c10-grep', name: 'Grep', input: { pattern: 'process\\.env', path: 'src' } }),
+      wait(600),
+      subagentStep('c10-task', { type: 'tool_result', tool_use_id: 'c10-grep', content: 'src/config/env.ts:4\nsrc/config/env.ts:9\nsrc/server/bootstrap.ts:17' }),
+      subagentStep('c10-task', { type: 'thinking', thinking: 'One read goes around the helper.' }),
+      subagentStep('c10-task', { type: 'tool_use', id: 'c10-read', name: 'Read', input: { file_path: 'src/server/bootstrap.ts' } }),
       wait(1500),
     ]),
-    checkpoint('-> the subagent result', [
-      toolResult('c10-task', 'process.env is read in src/config/env.ts (5 places) and src/server/bootstrap.ts (1 place).'),
+    // Everything after the report points at it or repeats it, and none of that is drawn (see TaskItem.reported).
+    checkpoint('-> the subagent result: its report, and a button to everything it did', [
+      subagentStep('c10-task', { type: 'tool_result', tool_use_id: 'c10-read', content: 'const port = Number(process.env.PORT ?? 3000)' }),
+      subagentHandback('c10-task', SUBAGENT_REPORT),
+      agent({
+        type: 'system',
+        subtype: 'task_notification',
+        task_id: 'c10-task-id',
+        status: 'completed',
+        summary: 'This agent\'s report was delivered to you as a message from "c10-task-id". It is not repeated here.',
+      }),
       wait(500),
     ]),
     checkpoint('The finished answer', [
       ...textReply('The subagent found six places - almost all of them are already in config/env.ts, one strayed into bootstrap.ts.'),
       turnResult(4800),
+    ]),
+    // Recorded on 2.1.358: the start names the SendMessage call, and the steps go on under the launching one.
+    checkpoint('The same agent is given more to do: its card works again, and its screen holds the message', [
+      user('Ask it whether the tests read any'),
+      toolUse('SendMessage', { to: 'c10-task-id', message: 'Now the same for `test/`. Report only the count.' }, 'c10-send'),
+      agent({
+        type: 'system',
+        subtype: 'task_started',
+        task_id: 'c10-task-id',
+        tool_use_id: 'c10-send',
+        task_type: 'local_agent',
+        prompt: 'Now the same for `test/`. Report only the count.',
+      }),
+      toolResult('c10-send', '{"success":true,"message":"Resuming agent c10-task-id","resumedAgentId":"c10-task-id"}'),
+      subagentStep('c10-task', { type: 'tool_use', id: 'c10-grep-2', name: 'Grep', input: { pattern: 'process\\.env', path: 'test' } }),
+      wait(1500),
+    ]),
+    checkpoint('-> and its second answer under the first', [
+      subagentStep('c10-task', { type: 'tool_result', tool_use_id: 'c10-grep-2', content: 'test/setup.ts:3' }),
+      subagentText('c10-task', '**One** place: `test/setup.ts:3`.'),
+      agent({ type: 'system', subtype: 'task_notification', task_id: 'c10-task-id', tool_use_id: 'c10-send', status: 'completed', summary: 'One place.' }),
+      ...textReply('The tests read one, in test/setup.ts.'),
+      turnResult(3100),
     ]),
   ]),
 

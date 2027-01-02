@@ -35,6 +35,7 @@ import {
   withRefusedMode,
 } from './catalog'
 import { AgentStreamView } from './components/AgentStreamView'
+import { SubagentWindow } from './components/items/SubagentWindow'
 import { WorkflowAgentView } from './components/items/WorkflowAgentView'
 import { AskPanel } from './components/AskPanel'
 import { Composer } from './components/Composer'
@@ -250,7 +251,7 @@ import {
   type AgentTranscript,
   type AgentTranscripts,
 } from './hooks/useAgentTranscript'
-import { OpenAgentContext, type OpenedAgent } from './hooks/useOpenAgent'
+import { OpenAgentContext, OpenSubagentContext, type OpenedAgent } from './hooks/useOpenAgent'
 import { planDecisionOf, useCardState, type CardState } from './hooks/useCardState'
 import { useEarlierPages } from './hooks/useEarlierPages'
 import { Search, type SearchTab } from './components/Search'
@@ -2166,6 +2167,11 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
    */
   const restoring = useRef<Record<string, TimedAction[]>>({})
 
+  /** A subagent's window stands over the conversation that launched it, and goes when the tab holds another. */
+  const forgetSubagentLog = useCallback((session: string) => {
+    setSubagentLog((current) => (current?.session === session ? undefined : current))
+  }, [])
+
   // Both the pin cache (the actual rows) and a restore in progress can outlive the reducer's copy.
   // Drop them on either close path, whether the close was made here or in another window.
   const forgetFeed = useCallback((session: string) => {
@@ -2175,8 +2181,9 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
     delete held.current[session]
     delete seen.current[session]
     feedPlaces.current.delete(session)
+    forgetSubagentLog(session)
     dispatchPanel({ session, closed: true })
-  }, [dispatchPanel])
+  }, [dispatchPanel, forgetSubagentLog])
 
   /**
    * Messages this screen sent and has already drawn. Their echo comes back from the shell (it is what
@@ -2369,21 +2376,23 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
    * A background agent nobody is watching right now is hidden as soon as it finishes - there is no reason to
    * wait for the next message in main just so it stops taking up a tab. The one being read right now
    * (activeStream) we leave alone: work must not be yanked out from under the cursor - it hides by itself
-   * as soon as the reading switches to something else (the effect restarts on activeStream and picks it up).
+   * as soon as the reading switches to something else (the effect restarts on activeStream and picks it up). And a
+   * hidden one that was resumed is forgotten here, so that its next end goes by the same rule.
    */
   useEffect(() => {
-    const finishedIds = panel.items
-      .filter((item): item is TaskItem => item.kind === 'task' && !item.pending && item.id !== activeStream)
-      .map((item) => item.id)
-    if (finishedIds.length === 0) return
+    const tasks = panel.items.filter((item): item is TaskItem => item.kind === 'task')
+    if (tasks.length === 0) return
 
     setHiddenTaskIds((current) => {
       let changed = false
       const next = new Set(current)
-      for (const id of finishedIds) {
-        if (next.has(id)) continue
-        next.add(id)
-        changed = true
+      for (const { id, pending } of tasks) {
+        if (pending) {
+          changed = next.delete(id) || changed
+        } else if (id !== activeStream && !next.has(id)) {
+          next.add(id)
+          changed = true
+        }
       }
       return changed ? next : current
     })
@@ -2808,6 +2817,7 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
             delete held.current[message.sessionId]
             // The tab holds a different conversation now, and a question of the old one is not in it.
             forgetAskDrafts(message.sessionId)
+            forgetSubagentLog(message.sessionId)
             break
 
           // The conversation the tab holds, said by the shell after the reset above wiped the panel's own
@@ -3063,6 +3073,7 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
             if (message.event.type === 'conversation_reset') {
               forgetShellCommands(message.sessionId)
               forgetSide(message.sessionId)
+              forgetSubagentLog(message.sessionId)
               setShellRuns((current) => ({ ...current, [message.sessionId]: [] }))
               // The tab's title is part of the conversation that has just been wiped too: without a
               // reset it would hang on from the previous subject, and the next message would no longer
@@ -3135,6 +3146,25 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
                   : { state: 'missing' as const }),
               },
             }))
+            break
+
+          /** A page of what a subagent did, for the window open on it - put in the way scenarioLog is below. */
+          case 'subagentLog':
+            setSubagentLog((current) => {
+              if (!current || current.item.taskId !== message.agentId) return current
+              // An opening waits for the first page, and an open window for the ones above it. Anything else
+              // answers the same window as it stood before it was closed and opened again.
+              if (current.loaded === (message.before === undefined)) return current
+
+              const state = reducePanel(message.before === undefined ? initialPanelState : current.state, {
+                kind: 'historyPage',
+                entries: message.entries,
+                cursor: message.cursor,
+                before: message.before,
+              })
+
+              return { ...current, loaded: true, state }
+            })
             break
 
           case 'processExited':
@@ -4273,6 +4303,25 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
     [panel.items, openedAgent, active],
   )
 
+  /**
+   * The subagent whose whole conversation is open over the output area, and what has been read of it - see
+   * SubagentWindow. By the tab, like the fleet's agent above; a feed of its own, like a step's log (see runLog).
+   */
+  const [subagentLog, setSubagentLog] = useState<
+    { session: string; item: TaskItem; loaded: boolean; state: PanelState } | undefined
+  >(undefined)
+
+  const openSubagent = useCallback(
+    (item: TaskItem) => {
+      if (!item.taskId) return
+      setSubagentLog({ session: active, item, loaded: false, state: initialPanelState })
+      send({ type: 'subagentLog', sessionId: active, agentId: item.taskId })
+    },
+    [active],
+  )
+
+  const closeSubagent = useCallback(() => setSubagentLog(undefined), [])
+
   const transcripts = useMemo<AgentTranscripts>(
     () => ({
       of: (agentId: string) => agentTranscripts[agentId],
@@ -4828,6 +4877,16 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
         conversationId: runLog.conversationId,
         before,
       })
+    },
+  )
+
+  /** And for the subagent's conversation in its window. */
+  const { loadEarlier: loadEarlierSubagent } = useEarlierPages(
+    subagentLog?.state ?? initialPanelState,
+    subagentLog?.item.taskId ?? '',
+    (before) => {
+      if (!subagentLog?.item.taskId || before === undefined) return
+      send({ type: 'subagentLog', sessionId: subagentLog.session, agentId: subagentLog.item.taskId, before })
     },
   )
 
@@ -6925,6 +6984,7 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
     <MissingFilesContext.Provider value={missingFiles}>
     <AgentTranscriptContext.Provider value={transcripts}>
     <OpenAgentContext.Provider value={openAgent}>
+    <OpenSubagentContext.Provider value={openSubagent}>
     <div
       className={s.panel}
       ref={setPanelNode}
@@ -7325,7 +7385,9 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
           ) : (
             <AgentStreamView
               item={activeTask}
+              feed={activeTask ? panel.agentFeeds[activeTask.id] : undefined}
               waiting={activeTask ? agentsWaiting(panel.items, cards.answeredAsks).has(activeTask.id) : false}
+              onOpenLink={openLink}
             />
           )}
 
@@ -7333,6 +7395,20 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
               a workflow's card is read in both (see WorkflowAgentView). */}
           {shownAgent ? (
             <WorkflowAgentView agent={shownAgent.agent} live={shownAgent.live} onClose={closeAgent} />
+          ) : null}
+
+          {/* Keyed by the agent: a card inside this window can open the agent that one launched. */}
+          {subagentLog?.session === active ? (
+            <SubagentWindow
+              key={subagentLog.item.taskId}
+              item={subagentLog.item}
+              items={subagentLog.state.items}
+              loaded={subagentLog.loaded}
+              earlierPages={subagentLog.state.earlierPages}
+              onLoadEarlier={loadEarlierSubagent}
+              onOpenLink={openLink}
+              onClose={closeSubagent}
+            />
           ) : null}
 
           {selection && resolvedStream === 'main' ? (
@@ -7939,6 +8015,7 @@ const Desk = memo(function Desk({ panels, dispatchPanel, active, setActive, show
         />
       ) : null}
     </div>
+    </OpenSubagentContext.Provider>
     </OpenAgentContext.Provider>
     </AgentTranscriptContext.Provider>
     </MissingFilesContext.Provider>

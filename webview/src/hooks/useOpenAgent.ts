@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { TaskItem } from '../feed/types'
 
 /**
  * Which agent of a fleet is open, told by where it stands rather than by a copy of it.
@@ -29,3 +30,14 @@ export const OpenAgentContext = createContext<((card: string, index: number) => 
 
 /** The way to open a fleet's agent, or null where there is none - see [OpenAgentContext]. */
 export const useOpenAgent = (): ((card: string, index: number) => void) | null => useContext(OpenAgentContext)
+
+/**
+ * Opening a finished subagent's own conversation, for the card that holds its log (see SubagentWindow).
+ *
+ * Null on the phone: the record is read off the disk of the machine the agent worked on, and that door is not
+ * open to it (see RemoteCommands).
+ */
+export const OpenSubagentContext = createContext<((item: TaskItem) => void) | null>(null)
+
+/** The way to open a subagent's conversation, or null where there is none - see [OpenSubagentContext]. */
+export const useOpenSubagent = (): ((item: TaskItem) => void) | null => useContext(OpenSubagentContext)

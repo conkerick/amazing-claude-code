@@ -1275,6 +1275,12 @@ export const ko: Dict = {
     task: {
       /** The heading over a subagent's errand inside its card in the feed (see TaskCard). */
       errand: '맡긴 일',
+      /** And over the answer it finished with. */
+      answered: '답변한 내용',
+      /** On a finished subagent's card: everything it did, read off its own transcript (see SubagentWindow). */
+      fullLog: '전체 기록',
+      /** In that window, when the transcript is not on this machine. */
+      missing: '이 에이전트의 기록이 이 컴퓨터에 없습니다. 대화에 남아 있는 내용입니다.',
       closed: {
         replay: '어떻게 끝났는지는 저장된 대화에 없어요.',
         exited: '결과가 돌아오기 전에 세션이 끝났어요.',

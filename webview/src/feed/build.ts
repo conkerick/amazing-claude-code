@@ -1,8 +1,10 @@
 import type {
+  AgentAssistantEvent,
   AgentEvent,
   AgentRateLimitEvent,
   AgentSystemEvent,
   AgentUsage,
+  AgentUserEvent,
   CarryOnReason,
   ContentBlock,
   MessageContent,
@@ -20,12 +22,20 @@ import { askTokens } from './askDraft'
 import { declineSuggestion, takeSuggestion, withoutSuggestion } from './suggestion'
 import {
   appendAgentLog,
+  applyReplayedHandback,
   applyReplayedTaskNotification,
   applyTaskNotification,
   applyTaskProgress,
   applyTaskStarted,
+  errandText,
+  findTool,
+  handbackOf,
+  isMessageCall,
   mapTool,
+  noteAsked,
   noteSubagent,
+  resolveTaskId,
+  spokenLines,
 } from './tasks'
 import { replayedMessage } from './replayed'
 import { applyChangesReverted, closeChanges, noteChanges, settleChanges } from './changes'
@@ -183,7 +193,10 @@ const placeholderText = (blocks: ContentBlock[]): string =>
     .filter((text) => text !== '')
     .join('\n')
 
-export const reducePanel = (state: PanelState, action: PanelAction, now = Date.now()): PanelState => {
+export const reducePanel = (state: PanelState, action: PanelAction, now = Date.now()): PanelState =>
+  settleAgentFeeds(state, reduceAction(state, action, now), now)
+
+const reduceAction = (state: PanelState, action: PanelAction, now: number): PanelState => {
   switch (action.kind) {
     case 'init':
       return { ...state, project: action.project }
@@ -434,6 +447,7 @@ export const reducePanel = (state: PanelState, action: PanelAction, now = Date.n
         crashed: false,
         seq: closed.seq + 1,
         items: [...closed.items, message],
+        agentFeeds: recentAgentFeeds(closed),
         // A new request is the boundary of the new tracker's task list - but a mark on it rather than a
         // reset of it: see the comment on tasksCarried in PanelState. A started task with no TaskCreate
         // answer is nothing dreadful to break off here - pendingTasks will simply never resolve, which is
@@ -868,7 +882,13 @@ const tickDurations = (state: PanelState, now: number): PanelState => {
     return { ...item, tools, duration: formatDuration(now - item.startedAt) }
   })
 
-  return changed ? { ...state, items, background } : state
+  let agentFeeds = state.agentFeeds
+  for (const [card, feed] of Object.entries(state.agentFeeds)) {
+    const ticked = tickDurations(feed, now)
+    if (ticked !== feed) agentFeeds = { ...agentFeeds, [card]: ticked }
+  }
+
+  return changed ? { ...state, items, background, agentFeeds } : state
 }
 
 /**
@@ -1151,13 +1171,14 @@ const isEarlierMark = (item: FeedItem): boolean =>
  */
 const applyRewound = (state: PanelState, uuid: string, all: boolean, now: number): PanelState => {
   const at = state.items.findIndex((item) => item.kind === 'user' && item.uuid === uuid)
-  const kept = at >= 0 ? state.items.slice(0, at) : all ? state.items.filter(isEarlierMark) : state.items
+  const standing = at >= 0 ? state.items.slice(0, at) : all ? state.items.filter(isEarlierMark) : state.items
 
   const live = new Set<string>()
-  for (const item of kept) {
+  for (const item of standing) {
     live.add(item.id)
     if (item.kind === 'toolGroup') item.tools.forEach((tool) => live.add(tool.id))
   }
+  const { kept, agentFeeds } = withoutLaterMessages(standing, state.agentFeeds, live)
   state.background.forEach((task) => live.add(task.id))
 
   // A pin brought back from disk names its message by the transcript's name, and may name one above what is
@@ -1180,6 +1201,7 @@ const applyRewound = (state: PanelState, uuid: string, all: boolean, now: number
 
   const cut: PanelState = {
     ...state,
+    agentFeeds,
     items: marked
       ? kept
       : [...kept, { id: `rewound-${state.seq}`, kind: 'checkpoint', chip: 'REWIND', target: '', targetKey: 'rewound' }],
@@ -1209,6 +1231,42 @@ const applyRewound = (state: PanelState, uuid: string, all: boolean, now: number
   }
 
   return closeRetry(finishCompacting(cut), 'stopped', now)
+}
+
+/**
+ * An agent launched before the cut may have been given more to do after it: the message, and everything since, is
+ * on a card that stays. One still at work is left alone - it is doing just that.
+ */
+const withoutLaterMessages = (
+  items: FeedItem[],
+  feeds: Record<string, PanelState>,
+  live: ReadonlySet<string>,
+): { kept: FeedItem[]; agentFeeds: Record<string, PanelState> } => {
+  const agentFeeds = { ...feeds }
+  const kept = items.map((item) => {
+    if (item.kind !== 'task' || item.pending) return item
+
+    const told = item.told ?? []
+    const at = told.findIndex((before) => !live.has(before.call))
+    const before = told[at]
+    if (!before) return item
+
+    // A feed trimmed since then no longer says where the message stood, and all of it may be later than that.
+    const feed = feeds[item.id]
+    const said = feed?.items.findIndex((row) => row.kind === 'user' && row.uuid === before.call) ?? -1
+    if (feed && said >= 0) agentFeeds[item.id] = { ...feed, items: feed.items.slice(0, said) }
+    else delete agentFeeds[item.id]
+
+    const { log, outcome, duration } = before
+    const stood = { ...item, log, outcome, duration, told: told.slice(0, at) }
+    if (outcome) return stood
+
+    // It was at work when it was told, and the end it came to went with the message.
+    const unknown: DetailLine = { text: '', note: { kind: 'closed', reason: 'replay' }, tone: 'dim' }
+    return { ...stood, outcome: 'stopped' as const, log: appendAgentLog(log, [unknown]) }
+  })
+
+  return { kept, agentFeeds }
 }
 
 const applyProcessExited = (exited: PanelState, exitCode: number, now: number): PanelState => {
@@ -1690,7 +1748,8 @@ const applyAgentEvent = (
     case 'assistant': {
       // A subagent answers with a model of its own - not the one the conversation runs on.
       if (event.parent_tool_use_id) {
-        return noteSubagent(state, event.parent_tool_use_id, blocksOf(event.message.content), replay)
+        const noted = noteSubagent(state, event.parent_tool_use_id, blocksOf(event.message.content), replay)
+        return replay ? noted : applyAgentStep(noted, event.parent_tool_use_id, event, now)
       }
 
       /**
@@ -1740,7 +1799,9 @@ const applyAgentEvent = (
       const blocks = blocksOf(event.message.content)
       // A task's own report about its end: in a replay this record is all that is left of it - the event
       // it arrives by in a live run is not kept anywhere (see applyReplayedTaskNotification).
-      const noted = replay ? applyReplayedTaskNotification(state, blocks, now) : state
+      const noted = replay
+        ? applyReplayedTaskNotification(applyReplayedHandback(state, event, now), blocks, now)
+        : state
       // In a live conversation a person's message lands in the feed at the moment of sending (see
       // 'prompt'), and the same thing out of the stream would double it. In a replay there was nobody to
       // put it there: that record is the only trace that the person said anything at all, and without it
@@ -1750,7 +1811,9 @@ const applyAgentEvent = (
       // that line there, and the transcript kept only the tool's result (see addReplayedAnswers).
       const withAnswers = replay ? addReplayedAnswers(withPrompt, event, now) : withPrompt
       // What the results changed goes into the turn's list on the way (see feed/changes.ts).
-      return noteChanges(applyToolResults(withAnswers, blocks, now, replay), event, blocks)
+      const resolved = noteChanges(applyToolResults(withAnswers, event, blocks, now, replay), event, blocks)
+      if (event.parent_tool_use_id) return replay ? resolved : applyAgentStep(resolved, event.parent_tool_use_id, event, now)
+      return noteAgentMessages(resolved, blocks, now, replay)
     }
 
     case 'result': {
@@ -2049,11 +2112,246 @@ const applySystem = (
     }
   }
 
-  if (event.subtype === 'task_started' && event.task_id) return applyTaskStarted(base, event, now)
+  if (event.subtype === 'task_started' && event.task_id) {
+    const started = applyTaskStarted(base, event, now)
+    const card = started.taskCards[event.task_id] ?? event.task_id
+    // One that had a card already was launched by a call, which said the errand - or is at work again, on a
+    // message that its own call brings (see noteAgentMessages).
+    const launchedHere = !base.items.some((item) => item.id === card) && !isMessageCall(base, event.tool_use_id)
+    return launchedHere ? openAgentFeed(started, card, event.prompt, now) : started
+  }
   if (event.subtype === 'task_progress' && event.task_id) return applyTaskProgress(base, event)
-  if (event.subtype === 'task_notification' && event.task_id) return applyTaskNotification(base, event, now)
+  if (event.subtype === 'task_notification' && event.task_id) {
+    const card = base.taskCards[event.task_id] ?? event.task_id
+    const ended = noteAgentAnswer(base, applyTaskNotification(base, event, now), card, event.summary ?? '', now)
+    return endNestedAgent(ended, card, event)
+  }
 
   return base
+}
+
+/**
+ * How much of one agent's work its screen keeps, in rows and calls alike: an agent that only reads is one group
+ * of calls however long it works. Cut back by a hundred at a time, or every step past the limit would move what
+ * is being read. All of it is on disk, and a finished agent's card opens it (see SubagentWindow).
+ */
+const AGENT_FEED_LIMIT = 300
+const AGENT_FEED_SLACK = 100
+
+/** How many finished agents keep their feeds past the next message - given more to do, they go on in them. */
+const FINISHED_AGENT_FEEDS = 8
+
+const weightOf = (item: FeedItem): number => (item.kind === 'toolGroup' ? item.tools.length : 1)
+
+/** The mark over an agent's feed whose beginning is not in it. */
+const AGENT_FEED_CUT: CheckpointItem = {
+  id: EARLIER_ROW,
+  kind: 'checkpoint',
+  chip: EARLIER_CHIP,
+  target: '',
+  targetKey: 'notKept',
+}
+
+const trimAgentFeed = (feed: PanelState): PanelState => {
+  const total = feed.items.reduce((sum, item) => sum + weightOf(item), 0)
+  if (total <= AGENT_FEED_LIMIT + AGENT_FEED_SLACK) return feed
+
+  let room = AGENT_FEED_LIMIT
+  const kept: FeedItem[] = []
+  for (let index = feed.items.length - 1; index >= 0 && room > 0; index--) {
+    const item = feed.items[index]!
+    kept.unshift(item.kind === 'toolGroup' && item.tools.length > room ? lastCalls(item, room) : item)
+    room -= weightOf(item)
+  }
+
+  return { ...feed, items: [AGENT_FEED_CUT, ...kept] }
+}
+
+const lastCalls = (group: ToolGroupItem, count: number): ToolGroupItem => {
+  const tools = group.tools.slice(-count)
+  return { ...group, tools, pending: tools.some((tool) => tool.pending) }
+}
+
+/** The one that moved last goes last - the order recentAgentFeeds lets go of them in. */
+const withAgentFeed = (state: PanelState, card: string, feed: PanelState): PanelState => {
+  const { [card]: _before, ...rest } = state.agentFeeds
+  return { ...state, agentFeeds: { ...rest, [card]: trimAgentFeed(feed) } }
+}
+
+/** Whether the agent itself is in its feed, rather than only what it was told: an old CLI forwards none of it. */
+export const agentWasHeard = (feed: PanelState): boolean =>
+  feed.items.some((item) => item.kind !== 'user' && item.kind !== 'checkpoint')
+
+/** What the agent was told, drawn as its own transcript draws it: the same record, only made here. */
+const toldAgent = (feed: PanelState, words: string, now: number, call?: string): PanelState =>
+  addReplayedPrompt(feed, { type: 'user', message: { content: words }, uuid: call }, now)
+
+/** The feed of an agent just launched, beginning with its errand - see PanelState.agentFeeds. */
+const openAgentFeed = (state: PanelState, card: string, errand: unknown, now: number): PanelState => {
+  const launched = state.items.some((item) => item.kind === 'task' && item.id === card && item.target !== 'workflow')
+  if (!launched || state.agentFeeds[card]) return state
+
+  const feed: PanelState = { ...initialPanelState, project: state.project }
+  return withAgentFeed(state, card, typeof errand === 'string' ? toldAgent(feed, errand, now) : feed)
+}
+
+/** The same for one whose feed is gone or never was: launched in a past conversation, or long finished. */
+const agentFeedOf = (state: PanelState, card: string): PanelState =>
+  state.agentFeeds[card] ?? { ...initialPanelState, project: state.project, items: [AGENT_FEED_CUT] }
+
+/**
+ * One step of a subagent, into the feed its chip opens.
+ *
+ * Put together as a record rather than as a live turn: everything that makes a turn of the main stream one - the
+ * model's signature, the context taken, a question that holds the work - is either not the agent's or is asked on
+ * the main stream already (see noteSubagent). Its files belong to the turn's list, not to one of its own.
+ */
+const applyAgentStep = (
+  state: PanelState,
+  parentToolUseId: string,
+  event: AgentAssistantEvent | AgentUserEvent,
+  now: number,
+): PanelState => {
+  const card = resolveTaskId(state, parentToolUseId)
+  if (!state.items.some((item) => item.kind === 'task' && item.id === card)) return state
+
+  const feed = agentFeedOf(state, card)
+  const blocks = blocksOf(event.message.content)
+  if (event.type === 'assistant') {
+    return withAgentFeed(state, card, applyAssistant(feed, blocks, now, true, event.uuid))
+  }
+
+  const own = { ...event, parent_tool_use_id: undefined }
+  const resolved = noteChanges(applyToolResults(feed, own, blocks, now, true), own, blocks)
+  return withAgentFeed(state, card, { ...resolved, turnChanges: [] })
+}
+
+/**
+ * The answer of an agent whose own words the CLI does not forward: it is said where the end is announced and
+ * nowhere in the agent's stream, so without this its screen would stop at the last call. The card has already
+ * judged whether the words are new (see finishTaskCard), and its log says so.
+ */
+const noteAgentAnswer = (
+  before: PanelState,
+  state: PanelState,
+  card: string,
+  answer: string,
+  now: number,
+): PanelState => {
+  const feed = state.agentFeeds[card]
+  if (!feed || !agentWasHeard(feed)) return state
+
+  const was = before.items.find((item) => item.id === card)
+  const item = state.items.find((one) => one.id === card)
+  if (was?.kind !== 'task' || item?.kind !== 'task' || item.outcome !== 'ok' || item.log === was.log) return state
+
+  return withAgentFeed(state, card, applyAssistant(feed, [{ type: 'text', text: answer }], now, true))
+}
+
+/**
+ * An agent launched by another one has a card in that one's feed too, and its end is told to the main stream
+ * alone - so the card there ends with the one here.
+ */
+const endNestedAgent = (state: PanelState, card: string, event: AgentSystemEvent): PanelState => {
+  const ended = state.items.find((item) => item.id === card)
+  if (ended?.kind !== 'task') return state
+
+  for (const [parent, feed] of Object.entries(state.agentFeeds)) {
+    const nested = feed.items.find(
+      (item): item is TaskItem =>
+        item.kind === 'task' &&
+        (resolveTaskId(state, item.id) === card || item.taskId === event.task_id),
+    )
+    if (!nested) continue
+
+    const { pending, percent, duration, outcome, log, taskId } = ended
+    const { [nested.id]: _started, ...startedAt } = feed.startedAt
+    return withAgentFeed(state, parent, {
+      ...feed,
+      startedAt,
+      items: feed.items.map((item) =>
+        item === nested ? { ...nested, pending, percent, duration, outcome, log, taskId } : item,
+      ),
+    })
+  }
+
+  return state
+}
+
+/**
+ * What the main stream told an agent it had already launched (see noteAsked), on the agent's card and in its
+ * feed: the agent's own stream never repeats it.
+ */
+const noteAgentMessages = (
+  state: PanelState,
+  blocks: ContentBlock[],
+  now: number,
+  replay: boolean,
+): PanelState =>
+  blocks.reduce((current, block) => {
+    if (block.type !== 'tool_result' || block.is_error === true) return current
+
+    const call = findTool(current.items, block.tool_use_id)
+    if (call?.toolName !== 'SendMessage') return current
+
+    const { to, message } = (call.input ?? {}) as { to?: unknown; message?: unknown }
+    if (typeof message !== 'string' || !message.trim()) return current
+
+    const agentId = recipientOf(resultToText(block.content), to)
+    const item = current.items.find((one) => one.kind === 'task' && one.taskId !== undefined && one.taskId === agentId)
+    if (!item) return current
+
+    const noted = noteAsked(current, item.id, errandText(message), call.id)
+    return replay ? noted : withAgentFeed(noted, item.id, toldAgent(agentFeedOf(noted, item.id), message, now, call.id))
+  }, state)
+
+/** Who a SendMessage reached, by the agent's own name - the call may have used another. Nobody when it failed. */
+const recipientOf = (result: string, to: unknown): unknown => {
+  try {
+    const sent = JSON.parse(result) as { success?: boolean; resumedAgentId?: string; pin?: { id?: string } }
+    return sent.success === false ? undefined : (sent.resumedAgentId ?? sent.pin?.id ?? to)
+  } catch {
+    return to
+  }
+}
+
+const recentAgentFeeds = (state: PanelState): Record<string, PanelState> => {
+  const working = new Set(state.items.filter((item) => item.kind === 'task' && item.pending).map((item) => item.id))
+  const feeds = Object.entries(state.agentFeeds)
+  const finished = feeds.filter(([card]) => !working.has(card)).slice(-FINISHED_AGENT_FEEDS)
+
+  return Object.fromEntries([...finished, ...feeds.filter(([card]) => working.has(card))])
+}
+
+/**
+ * Keeps the agents' feeds in step with their cards, whatever moved those: a card that is gone (`/clear`, a
+ * rewind) takes its feed along, and one that is no longer at work leaves no call of its own running.
+ */
+const settleAgentFeeds = (before: PanelState, state: PanelState, now: number): PanelState => {
+  if (state.items === before.items && state.agentFeeds === before.agentFeeds) return state
+
+  const feeds = Object.entries(state.agentFeeds)
+  if (feeds.length === 0) return state
+
+  const cards = new Map(state.items.flatMap((item) => (item.kind === 'task' ? [[item.id, item] as const] : [])))
+  let agentFeeds = state.agentFeeds
+  for (const [card, feed] of feeds) {
+    const item = cards.get(card)
+    if (!item) {
+      const { [card]: _gone, ...rest } = agentFeeds
+      agentFeeds = rest
+      continue
+    }
+    if (item.pending || Object.keys(feed.startedAt).length === 0) continue
+
+    const { items } =
+      item.outcome === 'ok'
+        ? closeUnfinished(feed, now, { reason: 'untracked', tone: 'dim' }, 'none')
+        : closeUnfinished(feed, now, { reason: 'stopped', tone: 'bad' }, 'none')
+    agentFeeds = { ...agentFeeds, [card]: { ...feed, items, startedAt: {} } }
+  }
+
+  return agentFeeds === state.agentFeeds ? state : { ...state, agentFeeds }
 }
 
 /**
@@ -2165,7 +2463,9 @@ const applyAssistant = (
     }
 
     if (block.type === 'tool_use') {
-      next = applyToolUse(next, block, now, replay)
+      // In a subagent's own transcript its report is a call, and it is the answer of that conversation.
+      const report = handbackOf(block)
+      next = report ? addAnswer(next, undefined, report, uuid) : applyToolUse(next, block, now, replay)
     }
   }
 
@@ -2363,23 +2663,6 @@ const applyToolUse = (
     }
   }
 
-/**
- * How much of a subagent's errand the card keeps.
- *
- * A prompt is written for a machine and runs to whatever length the model felt like: the card shows it
- * whole up to here and says nothing beyond, because the state of the feed is copied on every repaint and
- * a fleet of agents carrying ten kilobytes of instructions each is paid for on every one of them. What is
- * cut is the tail of the instructions - the errand itself always stands at the front.
- */
-const TASK_PROMPT_CHARS = 4000
-
-const taskPrompt = (input: Record<string, unknown>): string => {
-  const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : ''
-  if (prompt.length <= TASK_PROMPT_CHARS) return prompt
-
-  return `${prompt.slice(0, TASK_PROMPT_CHARS)}…`
-}
-
   if (block.name === 'Task' || block.name === 'Agent' || block.name === 'Workflow') {
     /**
      * A workflow is a fleet rather than a subagent and has no subagent_type at all - the same name the
@@ -2395,7 +2678,7 @@ const taskPrompt = (input: Record<string, unknown>): string => {
         : typeof input.subagent_type === 'string'
           ? input.subagent_type
           : 'general'
-    const prompt = taskPrompt(input)
+    const prompt = errandText(input.prompt)
     /**
      * A card for this subagent has already been created by the task_started system event - it arrives
      * before the tool_use block when the subagent is raised not by the turn but by a skill. There must be
@@ -2421,7 +2704,7 @@ const taskPrompt = (input: Record<string, unknown>): string => {
       }
     }
 
-    return {
+    const launched: PanelState = {
       ...state,
       startedAt: { ...state.startedAt, [block.id]: now },
       items: [
@@ -2439,6 +2722,7 @@ const taskPrompt = (input: Record<string, unknown>): string => {
         },
       ],
     }
+    return replay ? launched : openAgentFeed(launched, block.id, input.prompt, now)
   }
 
   const tool: ToolItem = {
@@ -2618,6 +2902,14 @@ const agentAnswers = (state: PanelState): string[] =>
 /** The origin the CLI files a message typed by the person under - the one origin that IS the person. */
 const HUMAN_ORIGIN = 'human'
 
+/**
+ * And the one the agent's own transcript files a message from the stream that launched it under - marked as
+ * internal, though it is what the agent was asked, and wrapped in the CLI's words to it (2.1.358).
+ */
+const COORDINATOR_ORIGIN = 'coordinator'
+const COORDINATOR_WORDS =
+  /^The coordinator sent a message while you were working:\n([\s\S]*?)(?:\n\nAddress this before completing your current task\.?)?$/
+
 const addReplayedPrompt = (
   state: PanelState,
   event: Extract<AgentEvent, { type: 'user' }>,
@@ -2633,16 +2925,20 @@ const addReplayedPrompt = (
   // transcripts written before the field existed - but a long enough report reaches here with its end cut
   // off, and the field is what holds then.
   //
-  // Any origin but the person's own: the CLI's own interface files every message typed into it under
+  // A message from the stream that launched this agent is the one internal record that is drawn: in the agent's own
+  // transcript it is what it was asked (see COORDINATOR_ORIGIN).
+  //
+  // Any other origin but the person's own: the CLI's own interface files every message typed into it under
   // `origin: {kind: 'human'}` (2.1.293), and reading every origin as "not the person" dropped each of them - a
   // conversation carried on in a terminal came back to the panel as answers with nobody asking (see
   // terminal-handoff.md), and so did any terminal conversation opened from the history.
-  if (event.isMeta || event.parent_tool_use_id || (event.origin?.kind && event.origin.kind !== HUMAN_ORIGIN)) {
-    return state
-  }
+  const coordinator = event.origin?.kind === COORDINATOR_ORIGIN
+  const internal = event.isMeta || (event.origin?.kind && event.origin.kind !== HUMAN_ORIGIN)
+  if (event.parent_tool_use_id || (internal && !coordinator)) return state
 
   const blocks = blocksOf(event.message.content)
-  const text = replayedPromptText(blocks)
+  const written = replayedPromptText(blocks)
+  const text = coordinator ? (written.match(COORDINATOR_WORDS)?.[1]?.trim() ?? written) : written
   if (!text) return state
 
   // The note of what the editor showed is a block of its own and is stripped out of the text above with the
@@ -2738,6 +3034,7 @@ const addReplayedAnswers = (
 
 const applyToolResults = (
   state: PanelState,
+  event: AgentUserEvent,
   blocks: ContentBlock[],
   now: number,
   /** A past conversation's replay rather than a live turn - see applyAgentEvent. */
@@ -2751,6 +3048,9 @@ const applyToolResults = (
   const due = !replay && state.ownSwap ? true : state.ownSwapDue
 
   const startedAt = { ...state.startedAt }
+
+  // It belongs to the event rather than to a block, so it is trusted only beside a single result (see noteChanges).
+  const structured = results.length === 1 ? (event.tool_use_result ?? event.toolUseResult) : undefined
 
   const resolveTool = (item: ToolItem): ToolItem => {
     const result = results.find((candidate) => candidate.tool_use_id === item.id)
@@ -2777,6 +3077,8 @@ const applyToolResults = (
     }
   }
 
+  const answers: { card: string; report: string }[] = []
+
   const items = state.items.map((item) => {
     if (item.kind === 'task') {
       // A subagent's card lives either under the call's id or under a system event's task_id - whichever
@@ -2786,12 +3088,17 @@ const applyToolResults = (
       )
       if (!result) return item
 
+      // The agent's own name, which its transcript is filed under. Live it has already come with task_started;
+      // in a replay that event never did, and this is the only place left that says it.
+      const agentId = typeof structured?.agentId === 'string' ? structured.agentId : undefined
+      const taskId = item.taskId ?? agentId
+
       const text = resultToText(result.content)
       // Not the outcome yet - merely a confirmation that a background subagent has started. We wait for
       // its real end through task_notification rather than putting the card out on the CLI's first word.
       // We also mark it background along the way: the turn's end does not close such a card (see
       // closeUnfinished), its outcome notification arrives after it.
-      if (ASYNC_AGENT_LAUNCHED.test(text)) return item.background ? item : { ...item, background: true }
+      if (ASYNC_AGENT_LAUNCHED.test(text)) return { ...item, taskId, background: true }
 
       const started = state.startedAt[item.id]
       const duration = started ? formatDuration(now - started) : ''
@@ -2799,13 +3106,25 @@ const applyToolResults = (
 
       const isError = result.is_error === true
       const tone = isError ? ('bad' as const) : ('ok' as const)
+      // The text form wraps the report in a preamble meant for the model; the structured half holds the report
+      // alone. And none of it is needed when the agent's own stream has already brought it.
+      const report = (agentId && resultToText(structured?.content)) || text
+      const spoken = spokenLines(report)
+      // A CLI that forwards none of the agent's words announces the end with the report and then returns it.
+      const last = item.log.at(-spoken.length)
+      const announced = last?.voice === 'said' && last.text === spoken[0]?.text
+      const lines = (item.reported || announced) && !isError ? [] : spoken
+      if (lines.length > 0) answers.push({ card: item.id, report })
       return {
         ...item,
+        taskId,
         pending: false,
         percent: 100,
-        duration,
+        // The end announced before this one has already counted it, and the start is gone with it.
+        duration: duration || item.duration,
         outcome: isError ? ('failed' as const) : ('ok' as const),
-        log: appendAgentLog(item.log, detailFor(text).map((line): DetailLine => ({ ...line, tone }))),
+        reported: item.reported || (!isError && spoken.length > 0),
+        log: appendAgentLog(item.log, lines.map((line): DetailLine => ({ ...line, tone }))),
       }
     }
 
@@ -2831,7 +3150,11 @@ const applyToolResults = (
     return { ...item, tools, pending }
   })
 
-  return applyTaskCreated({ ...state, items, startedAt, ownSwapDue: due }, results, replay)
+  const resolved = answers.reduce<PanelState>(
+    (current, { card, report }) => noteAgentAnswer(state, current, card, report, now),
+    { ...state, items, startedAt, ownSwapDue: due },
+  )
+  return applyTaskCreated(resolved, results, replay)
 }
 
 /** "Task #3 created successfully: …" - the only place TaskCreate names the number it assigned. */

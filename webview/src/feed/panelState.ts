@@ -343,6 +343,13 @@ export interface PanelState {
    */
   taskCards: Record<string, string>
   /**
+   * What every subagent of this conversation has done, as a feed of its own by its card's id - what its chip's
+   * screen shows (see AgentStreamView). Built live from the agent's own stream by the same reducer as this feed
+   * (see applyAgentStep in build.ts); of a past conversation there is none, and the card's window reads the
+   * transcript instead. Inside one, only the items and the clocks of its calls mean anything.
+   */
+  agentFeeds: Record<string, PanelState>
+  /**
    * Commands launched in the background and running right now. From then on they live as a chip in the
    * header: while a dev server is up, that is the only place this is visible.
    */
@@ -707,6 +714,7 @@ export const initialPanelState: PanelState = {
   startedAt: {},
   taskByToolUseId: {},
   taskCards: {},
+  agentFeeds: {},
   background: [],
   slashCommands: [],
   seq: 1,

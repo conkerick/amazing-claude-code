@@ -289,6 +289,8 @@ internal object UsageFeatures {
         "planDecision" -> "plan_decision"
         "askAnswer" -> "ask_answer"
         "agentTranscript" -> "subagent_window"
+        // The window opening; a page asked for further up is the same use going on.
+        "subagentLog" -> if (payload.text("before").isNullOrEmpty()) "subagent_window" else null
         // A picture's chip opens by a message of its own (see ClaudeSessionHub.openPicture) - the same use.
         "openFile", "openPicture" -> "open_in_editor"
         "revertChanges" -> "revert_changes"

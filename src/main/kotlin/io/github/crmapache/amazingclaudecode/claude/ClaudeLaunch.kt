@@ -145,6 +145,16 @@ internal object ClaudeLaunch {
     const val PROMPT_SUGGESTIONS_FLAG = "--prompt-suggestions"
 
     /**
+     * A subagent's own words and thinking, beside its tool calls.
+     *
+     * A background subagent's the CLI sends anyway; those of one the turn waits for it keeps to itself unless
+     * asked, and that agent's log was a column of calls with not a word between them. Measured on 2.1.358:
+     * finished blocks marked with the call that launched the agent, never pieces of a printing answer - the
+     * same lines a background one already sends, so nothing that reads the stream meets a new shape.
+     */
+    const val SUBAGENT_TEXT_FLAG = "--forward-subagent-text"
+
+    /**
      * The tool for a question with answer options.
      *
      * Enabled by the same permission channel and answered over it too: the question arrives as an
@@ -304,6 +314,8 @@ internal object ClaudeLaunch {
          * an unknown one stops the launch.
          */
         promptSuggestions: Boolean = false,
+        /** Whether subagents are heard as well as seen - see [SUBAGENT_TEXT_FLAG]. Only for a CLI that knows the flag. */
+        subagentText: Boolean = false,
     ): List<String> = buildList {
         add("--print")
         // Without --verbose the event stream is not handed over at all; that is the CLI's own demand.
@@ -311,6 +323,7 @@ internal object ClaudeLaunch {
         addAll(listOf("--output-format", "stream-json"))
         addAll(listOf("--input-format", "stream-json"))
         add("--include-partial-messages")
+        if (subagentText) add(SUBAGENT_TEXT_FLAG)
 
         // Right before the permission channel, which is always there - nothing may stand after it as
         // its value.

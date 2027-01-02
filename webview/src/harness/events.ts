@@ -1,4 +1,4 @@
-import type { AgentEvent, ShellMessage, ToolUseResult } from '../protocol'
+import type { AgentEvent, ContentBlock, ShellMessage, ToolUseResult } from '../protocol'
 import type { Checkpoint, Scenario, ScenarioStep } from './types'
 
 export const SESSION = 'main'
@@ -184,6 +184,31 @@ export const subagentText = (parentId: string, text: string): ScenarioStep =>
   agent({
     type: 'assistant',
     message: { content: [{ type: 'text', text }] },
+    parent_tool_use_id: parentId,
+  })
+
+/** Any other step of a subagent: a thought, a call, and what the call returned. */
+export const subagentStep = (parentId: string, block: ContentBlock): ScenarioStep =>
+  agent({
+    type: block.type === 'tool_result' ? 'user' : 'assistant',
+    message: { content: [block] },
+    parent_tool_use_id: parentId,
+  })
+
+/** The report a subagent hands back through a call of its own (see handbackOf in feed/tasks.ts). */
+export const SUBAGENT_REPORT = [
+  '### Environment variables',
+  '',
+  '- `src/config/env.ts` reads five of them, lines 4 to 21.',
+  '- `src/server/bootstrap.ts:17` reads `PORT` past the config helper.',
+  '',
+  'Everything else goes through the helper.',
+].join('\n')
+
+export const subagentHandback = (parentId: string, message: string): ScenarioStep =>
+  agent({
+    type: 'assistant',
+    message: { content: [{ type: 'tool_use', id: `${parentId}-back`, name: 'SubagentHandback', input: { message } }] },
     parent_tool_use_id: parentId,
   })
 
