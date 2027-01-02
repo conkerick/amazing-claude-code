@@ -224,10 +224,13 @@ export const en = {
     ownFontChosen: (font: string): string => `${font}, in the panel alone`,
     /** Above the list of fonts: why only monospaced ones are offered. */
     fontsNote: 'Monospaced fonts this computer has. The feed is set like a terminal, so code and tables keep their columns.',
-    /** Over the one switch about the feed itself (see ConversationTimeline). */
+    /** Over the switches about the feed itself (see ConversationTimeline and feed/turnSpend.ts). */
     conversation: 'CONVERSATION',
     timeline: 'Show conversation timeline',
     timelineHint: 'A dot for each of your messages, down the left of the feed',
+    /** The figures under a finished turn (see feed/turnSpend.ts) - and what having them costs. */
+    turnSpend: 'Show what a turn spent',
+    turnSpendHint: 'Tokens and an estimated price beside its time. While this is on, Claude does not suggest your next message: the suggestion costs a request of its own and would blur the figures. Each conversation picks this up at its next start',
   },
 
   /**

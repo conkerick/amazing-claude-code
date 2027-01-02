@@ -620,6 +620,7 @@ internal object RemoteFeed {
         LOCALE,
         CALM_COLORS,
         SEND_KEY,
+        TURN_SPEND,
         CUSTOM_MODELS,
         MCP_SERVERS,
         "mcpActionResult",
@@ -675,6 +676,9 @@ internal object RemoteFeed {
      * nothing about the machine it came from.
      */
     private const val CALM_COLORS = "calmColors"
+
+    /** Whether a turn says what it spent: a yes or a no, drawn by the feed the phone shares with the desk. */
+    private const val TURN_SPEND = "turnSpend"
 
     /**
      * Which key sends a message, for a client open on a computer. One word, and nothing about the machine.

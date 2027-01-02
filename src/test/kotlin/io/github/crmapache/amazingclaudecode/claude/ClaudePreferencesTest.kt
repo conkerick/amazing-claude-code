@@ -52,6 +52,20 @@ class ClaudePreferencesTest : BasePlatformTestCase() {
         assertNull(stored.getValue("acc.timeline"))
     }
 
+    /** Having the figures costs the suggested next message, so nobody is given them without asking. */
+    fun testWhatATurnSpentIsOffUntilSwitchedOn() {
+        val stored = PropertiesComponent.getInstance()
+        stored.unsetValue("acc.turnSpend")
+        assertFalse(ClaudePreferences.turnSpend)
+
+        ClaudePreferences.turnSpend = true
+        assertTrue(ClaudePreferences.turnSpend)
+
+        ClaudePreferences.turnSpend = false
+        assertFalse(ClaudePreferences.turnSpend)
+        assertNull(stored.getValue("acc.turnSpend"))
+    }
+
     fun testSnapshotKeepsWhatWasWritten() {
         ClaudePreferences.mode = "acceptEdits"
         ClaudePreferences.composerLayout = "right"

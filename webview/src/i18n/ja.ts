@@ -178,6 +178,8 @@ export const ja: Dict = {
     conversation: '会話',
     timeline: '会話のタイムラインを表示',
     timelineHint: '自分のメッセージごとに点が 1 つ、会話の左側に並びます',
+    turnSpend: 'ターンごとの消費量を表示',
+    turnSpendHint: '時間の横にトークン数と推定料金を表示します。オンの間、Claude は次のメッセージを提案しません。提案には別のリクエストが必要で、数値が不正確になるためです。各会話には次回の起動時から適用されます',
   },
 
   restoreTabs: {

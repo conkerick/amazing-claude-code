@@ -337,6 +337,14 @@ describe('applyFact, the key that sends a message', () => {
   })
 })
 
+it('follows the desk in whether a turn says what it spent', () => {
+  const said = (on: boolean): ShellMessage => ({ type: 'turnSpend', on })
+  expect(isFact(said(true))).toBe(true)
+  expect(emptyFacts().turnSpend).toBeUndefined()
+  expect(applyFact(emptyFacts(), said(true), '').turnSpend).toBe(true)
+  expect(applyFact(applyFact(emptyFacts(), said(true), ''), said(false), '').turnSpend).toBe(false)
+})
+
 describe('customModelsOf', () => {
   const open = { 'a1:open': { ...emptyFacts(), customModels: ['glm-4.6'] } }
 

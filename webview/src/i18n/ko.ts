@@ -176,6 +176,8 @@ export const ko: Dict = {
     conversation: '대화',
     timeline: '대화 타임라인 표시',
     timelineHint: '내 메시지마다 점 하나가 대화 왼쪽에 표시됩니다',
+    turnSpend: '턴마다 사용량 표시',
+    turnSpendHint: '시간 옆에 토큰 수와 예상 비용을 표시합니다. 켜져 있는 동안 Claude는 다음 메시지를 제안하지 않습니다. 제안에는 별도 요청이 들어 수치가 부정확해지기 때문입니다. 각 대화에는 다음 시작부터 적용됩니다',
   },
 
   restoreTabs: {

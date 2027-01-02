@@ -183,6 +183,16 @@ internal class ProjectCatalog(
         )
     }
 
+    /** Whether a turn says what it spent (see ClaudePreferences.turnSpend) - a fact for the same two reasons. */
+    fun sendTurnSpend() {
+        hub.broadcastProject(
+            buildJsonObject {
+                put("type", "turnSpend")
+                put("on", ClaudePreferences.turnSpend)
+            }.toString(),
+        )
+    }
+
     /**
      * Which key sends a message, as a fact of its own for the same two reasons as the colours above: the
      * client behind the relay is never sent `init`, and it may be open on a laptop, where the key matters.

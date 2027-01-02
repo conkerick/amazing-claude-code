@@ -409,7 +409,7 @@ class AgentPipesTest : BasePlatformTestCase() {
         onTurnEnded = onTurnEnded,
         titleWanted = { false },
         nameWanted = false,
-        suggestionsWanted = false,
+        suggestionsWanted = { false },
     ).also { Disposer.register(testRootDisposable, it) }
 
     /** [FakeAgentProcess] on the JVM running this test. */

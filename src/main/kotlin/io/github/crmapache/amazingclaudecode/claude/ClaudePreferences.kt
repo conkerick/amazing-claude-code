@@ -258,6 +258,18 @@ internal object ClaudePreferences {
         set(value) = write(TIMELINE_KEY, if (value) TIMELINE_ON else "")
 
     /**
+     * Whether a finished turn says what it spent - tokens and an estimated price beside its time (see
+     * feed/turnSpend.ts).
+     *
+     * Off until switched on, stored like [timeline]. It decides more than a drawing: a conversation started while
+     * it is on asks the CLI for no guess at the next message (see ClaudeSession.suggestionsWanted), because the CLI
+     * counts that guess's request into the totals the figures are taken from and never says how much of them it was.
+     */
+    var turnSpend: Boolean
+        get() = read(TURN_SPEND_KEY) == TURN_SPEND_ON
+        set(value) = write(TURN_SPEND_KEY, if (value) TURN_SPEND_ON else "")
+
+    /**
      * The models somebody named by hand, because Claude Code does not name them (see CustomModels.tsx).
      *
      * Machine-wide beside the model and the mode above: which models exist is decided by how this
@@ -506,6 +518,8 @@ internal object ClaudePreferences {
     private const val SPELLCHECK_OFF = "off"
     private const val TIMELINE_KEY = "acc.timeline"
     private const val TIMELINE_ON = "on"
+    private const val TURN_SPEND_KEY = "acc.turnSpend"
+    private const val TURN_SPEND_ON = "on"
     private const val CUSTOM_MODELS_KEY = "acc.models.custom"
     private const val EXECUTABLE_KEY = "acc.executable"
     private const val MUTED_SOUNDS_KEY = "acc.sounds.muted"
